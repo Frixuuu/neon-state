@@ -3071,8 +3071,9 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit3') Combat.switchTo('smg');
   if(e.code==='Digit4') Combat.switchTo('sniper');
   if(e.code==='Escape') document.exitPointerLock?.();
+  if(e.key && e.key.toLowerCase()==='a' && !player.inVehicle){ aiming=true; aimSlowMo=true; }
 });
-addEventListener('keyup',e=>{keys[e.code]=false;});
+addEventListener('keyup',e=>{keys[e.code]=false; if(e.key && e.key.toLowerCase()==='a'){aiming=false;aimSlowMo=false;}});
 renderer.domElement.addEventListener('click',()=>{
   AudioFX.ensure();
   if(!document.pointerLockElement) renderer.domElement.requestPointerLock();

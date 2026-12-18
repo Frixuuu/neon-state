@@ -20,7 +20,7 @@ Jeu GTA-like en 3D (Three.js) fait avec Mistral AI — un seul fichier HTML, jou
 ## 🕹️ Contrôles
 
 - **ZQSD / WASD** : se déplacer — **Maj** : sprinter
-- **Souris** : regarder — **Clic droit** : viser — **Clic gauche** : tirer
+- **Souris** : regarder — **A ou Clic droit** : viser — **Clic gauche** : tirer
 - **1-4** : changer d'arme — **Tab** : switcher entre Jason et Lucia
 - **F** : entrer/sortir/voler une voiture — **E** : interagir
 - **K** : sauvegarder — **M** : météo — **🌐** : multijoueur (héberger/rejoindre)
