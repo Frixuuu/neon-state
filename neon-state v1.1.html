@@ -48,19 +48,20 @@ canvas{display:block}
 #saveIndicator{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:#0f0;font-size:24px;z-index:50;opacity:0;transition:opacity .5s}
 #saveIndicator.show{opacity:1}
 #hudHealth,#hudStamina{width:100px;height:8px;background:#222;border:1px solid #555;margin-top:4px;border-radius:2px;overflow:hidden}
-#mpMenu{position:fixed;inset:0;background:rgba(5,5,20,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:200;color:#fff;font-family:system-ui}
-#mpMenu h1{font-size:42px;color:#ffd700;letter-spacing:6px;text-shadow:0 0 24px rgba(255,215,0,.5);margin:0}
-#mpMenu button{background:#16203a;color:#fff;border:1px solid #3a4a7a;border-radius:8px;padding:10px 22px;font-size:16px;cursor:pointer}
-#mpMenu button:hover{background:#24345e}
-#mpMenu input{background:#0d1330;color:#fff;border:1px solid #3a4a7a;border-radius:8px;padding:10px;font-size:16px;width:190px;text-align:center;outline:none}
-#mpStatus{color:#889;font-size:13px}
-#mpRoom{color:#4f4;font-size:14px;display:none;gap:8px;align-items:center}
+#mpBtn{position:fixed;top:120px;left:152px;background:rgba(20,20,40,.9);color:#fff;border:1px solid #444;padding:6px 12px;font-size:13px;border-radius:6px;cursor:pointer;z-index:20}
+#mpPanel{position:fixed;top:160px;left:152px;width:290px;max-height:70vh;overflow-y:auto;background:rgba(20,20,40,.96);color:#fff;border:1px solid #444;border-radius:8px;padding:10px;z-index:25;font-size:12px}
+#mpPanel.hidden{display:none}
+#mpPanel .mp-action{display:block;width:100%;margin:8px 0;background:#16203a;border:1px solid #3a4a7a;color:#fff;border-radius:6px;padding:8px;cursor:pointer;font-size:13px}
+#mpPanel .mp-action:hover{background:#24345e}
+#mpStatus{color:#889;font-size:11px;margin:4px 0}
+#mpRoom{color:#4f4;font-size:12px;display:none;gap:6px;align-items:center;margin:6px 0}
 #mpRoom.show{display:flex}
 #mpRoom b{color:#fff}
-#mpRoom button{padding:4px 12px;font-size:13px}
-#mpJoinRow{display:flex;gap:8px}
+#mpRoom button,#mpJoinRow button{background:#16203a;border:1px solid #3a4a7a;color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+#mpJoinRow{display:flex;gap:6px;margin:6px 0}
+#mpPanel input{background:#0d1330;color:#fff;border:1px solid #3a4a7a;border-radius:6px;padding:6px;font-size:12px;flex:1;min-width:0;outline:none}
+#mpPlayersList{color:#8f8;font-size:11px;margin-top:6px}
 #mpPlayers{position:fixed;bottom:110px;left:16px;font-size:11px;color:#8f8;z-index:10;text-shadow:0 1px 2px #000;pointer-events:none}
-#mpMenu.hidden{display:none}
 #hudHealthFill{height:100%;background:#44ff44;width:100%;transition:width 0.2s}
 #hudStaminaFill{height:100%;background:#4ff;width:100%;transition:width 0.1s}
 </style>
@@ -110,13 +111,14 @@ canvas{display:block}
 <div id="stats"></div>
 <div id="saveIndicator">💾 Sauvegardé</div>
 <div id="mpPlayers"></div>
-<div id="mpMenu">
-  <h1>NEON STATE</h1>
-  <div id="mpStatus">Multijoueur P2P — les navigateurs se connectent directement</div>
-  <button id="mpSolo">Jouer en solo</button>
-  <button id="mpHost">🎮 Héberger une partie</button>
-  <div id="mpJoinRow"><input id="mpCode" placeholder="Code de partie" maxlength="12"><button id="mpJoin">Rejoindre</button></div>
-  <div id="mpRoom">Code de la partie : <b id="mpRoomCode">----</b> <button id="mpCopy">Copier</button></div>
+<button id="mpBtn">🌐 Multijoueur</button>
+<div id="mpPanel" class="hidden">
+<div class="cp-header"><h2>Multijoueur</h2><button id="mpClose">✕</button></div>
+<div id="mpStatus">P2P — connexion directe entre navigateurs</div>
+<button id="mpHost" class="mp-action">🎮 Héberger une partie</button>
+<div id="mpRoom">Code : <b id="mpRoomCode">----</b> <button id="mpCopy">Copier</button></div>
+<div id="mpJoinRow"><input id="mpCode" placeholder="Code de partie" maxlength="12"><button id="mpJoin">Rejoindre</button></div>
+<div id="mpPlayersList">Hors ligne — mode solo</div>
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -2939,7 +2941,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit2') Combat.switchTo('shotgun');
   if(e.code==='Digit3') Combat.switchTo('smg');
   if(e.code==='Digit4') Combat.switchTo('sniper');
-  if(e.code==='Escape'){ document.exitPointerLock?.(); showMpMenu(); }
+  if(e.code==='Escape') document.exitPointerLock?.();
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
 renderer.domElement.addEventListener('click',()=>{
@@ -3382,6 +3384,7 @@ function animate(now){
   const info=renderer.info;
   hudStats.textContent=`draw:${info.render.calls} tri:${info.render.triangles} chunks:${chunks.chunks.size} npc:${NPC.activeCount} car:${Traffic.activeCount} cop:${Cops.list.length}`;
   hudPlayers.textContent=MP.active()?(MP.anyOpen()?`🌐 ${1+MP.remotes.size} joueur(s)${MP.isHost&&MP.code?' · code '+MP.code:''}`:'🌐 En attente de joueurs…'):'';
+  mpPlayersList.textContent=MP.active()?(MP.anyOpen()?'Connectés : '+[...MP.remotes.keys()].map(k=>k==='host'?'hôte':k.slice(2,8)).join(', '):(MP.isHost?'En attente… code '+(MP.code||''):'Connexion à l\'hôte…')):'Hors ligne — mode solo';
 
   // CULLING PUISSANT — par frame
   chunks.updateVisibility(camera);
@@ -3537,26 +3540,24 @@ const MP = {
   },
 };
 
-// ---------- Menu multijoueur ----------
-const mpMenu=document.getElementById('mpMenu');
+// ---------- Panneau multijoueur in-game ----------
+const mpPanel=document.getElementById('mpPanel');
 const mpStatus=document.getElementById('mpStatus');
 const mpRoom=document.getElementById('mpRoom');
-const mpResume=document.getElementById('mpResume');
-function showMpMenu(){ mpMenu.classList.remove('hidden'); mpResume.style.display=MP.active()?'block':'none'; }
-function hideMpMenu(){ mpMenu.classList.add('hidden'); }
-document.getElementById('mpSolo').onclick=()=>{ hideMpMenu(); renderer.domElement.requestPointerLock(); };
+const mpPlayersList=document.getElementById('mpPlayersList');
+document.getElementById('mpBtn').onclick=()=>{ document.exitPointerLock?.(); mpPanel.classList.toggle('hidden'); };
+document.getElementById('mpClose').onclick=()=>mpPanel.classList.add('hidden');
 document.getElementById('mpHost').onclick=()=>{
   if(typeof Peer==='undefined'){ mpStatus.textContent='⚠️ PeerJS non chargé — connexion internet requise'; return; }
-  MP.initHost(); hideMpMenu(); renderer.domElement.requestPointerLock();
+  MP.initHost();
 };
 document.getElementById('mpJoin').onclick=()=>{
   const c=document.getElementById('mpCode').value.trim();
   if(!c){ mpStatus.textContent='Entre un code de partie'; return; }
   if(typeof Peer==='undefined'){ mpStatus.textContent='⚠️ PeerJS non chargé — connexion internet requise'; return; }
-  MP.join(c); hideMpMenu(); renderer.domElement.requestPointerLock();
+  MP.join(c);
 };
 document.getElementById('mpCopy').onclick=()=>{ if(navigator.clipboard)navigator.clipboard.writeText(MP.code||''); showToast('📋 Code copié',1200); };
-mpResume.onclick=()=>{ hideMpMenu(); renderer.domElement.requestPointerLock(); };
 
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;
@@ -3604,6 +3605,7 @@ for(let i=0;i<30;i++)NPC.maintainPopulation(player.pos.x,player.pos.z);
 for(let i=0;i<10;i++)Traffic.maintain(player.pos.x,player.pos.z);
 
 document.getElementById('loading').classList.add('hidden');
+showToast('🌐 Multijoueur : bouton en haut à gauche',4000);
 requestAnimationFrame(animate);
 </script>
 </body>
