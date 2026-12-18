@@ -406,9 +406,16 @@ class HumanCharacter {
     hairBack.position.set(0, 1.70, -0.05); hairBack.scale.set(1, 1.1, 0.9);
     headGroup.add(hairBack);
     
+    const hairCapBack = new THREE.Mesh(
+      new THREE.SphereGeometry(0.165, 16, 10, Math.PI, Math.PI, 0, Math.PI*0.55), hairMat
+    );
+    hairCapBack.position.y = 1.70; hairCapBack.visible = false;
+    headGroup.add(hairCapBack);
+    
     this.visual.add(headGroup);
     this.parts.headGroup = headGroup;
     this.parts.hairBack = hairBack;
+    this.parts.hairCapBack = hairCapBack;
 
     // === TORSE ===
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.58, 0.24), shirtMat);
@@ -519,15 +526,23 @@ class HumanCharacter {
   setShirt(h){this.materials.shirt.color.setStyle(h)}
   setPants(h){this.materials.pants.color.setStyle(h)}
   setHairStyle(s){
-    const h=this.parts.hair, hb=this.parts.hairBack;
+    const h=this.parts.hair, hb=this.parts.hairBack, cb=this.parts.hairCapBack;
+    h.rotation.x=0; h.position.z=0;
     if(s==='long'){
-      h.scale.set(1.2,1.4,1.1); h.position.set(0,1.71,-0.03); h.rotation.x=-0.5;
+      cb.visible=true;
+      h.visible=true;
+      h.scale.set(1.1,0.6,1.0); h.position.set(0,1.77,-0.005);
+      cb.scale.set(1.05,1.0,1.0);
       hb.scale.set(1.5,3.4,1.3); hb.position.set(0,1.32,-0.06);
     } else if(s==='mohawk'){
-      h.scale.set(0.45,1.8,0.85); h.position.set(0,1.72,0); h.rotation.x=0;
+      cb.visible=false;
+      h.visible=true;
+      h.scale.set(0.45,1.8,0.85); h.position.set(0,1.72,0);
       hb.scale.set(0.6,1.5,0.9); hb.position.set(0,1.70,0);
     } else {
-      h.scale.set(1,1,1); h.position.set(0,1.72,0); h.rotation.x=0;
+      cb.visible=false;
+      h.visible=true;
+      h.scale.set(1,1,1); h.position.set(0,1.72,0);
       hb.scale.set(1,1.1,0.9); hb.position.set(0,1.70,0);
     }
   }
