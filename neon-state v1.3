@@ -3305,6 +3305,7 @@ function lerpAngle(a,b,t){
 function updateCamera(dt){
   let tx,ty,tz, lookAheadX=0, lookAheadZ=0;
   const aimingCam = aiming && !player.inVehicle;
+  if(typeof hudCross!=='undefined'&&hudCross)hudCross.classList.toggle('hidden', !aimingCam);
   if(player.inVehicle){
     tx=vehicle.pos.x; ty=1.9; tz=vehicle.pos.z;
     camRig.yaw=lerpAngle(camRig.yaw,vehicle.yaw+Math.PI,2.5*dt);
