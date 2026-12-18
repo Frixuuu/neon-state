@@ -1,2 +1,25 @@
-# neon-state
-So this is an AI project ( with mistral ) I'm doing it for testing AI ( so I don't want problems )
+# 🌆 Neon State
+
+Jeu GTA-like en 3D (Three.js) fait avec Mistral AI — un seul fichier HTML, jouable directement dans le navigateur.
+
+## 📥 Versions (la plus récente en haut)
+
+| Version | Fichier | Contenu |
+|---|---|---|
+| **v1.2 (actuelle)** | [`neon-state v1.2`](https://github.com/Frixuuu/neon-state/blob/main/neon-state%20v1.2) | Multijoueur in-game 🌐 + histoire 5 actes (Jason « Le Fauve » & Lucia « Le Fantôme ») + fix conduite |
+| v1.1 (archive) | [`neon-state v1.1`](https://github.com/Frixuuu/neon-state/blob/main/neon-state%20v1.1) | Multijoueur in-game 🌐 (avant l'histoire) |
+| v1 (archive) | [`Neon state v1`](https://github.com/Frixuuu/neon-state/blob/main/Neon%20state%20v1) | Première version solo |
+
+## 🎮 Comment jouer
+
+1. Télécharge le fichier de la dernière version (bouton *Raw* ou ⬇️)
+2. Renomme-le en `neon-state v1.2.html` (l'extension `.html` est nécessaire)
+3. Double-clique : ça s'ouvre dans le navigateur (connexion internet requise)
+
+## 🕹️ Contrôles
+
+- **ZQSD / WASD** : se déplacer — **Maj** : sprinter
+- **Souris** : regarder — **Clic droit** : viser — **Clic gauche** : tirer
+- **1-4** : changer d'arme — **Tab** : switcher entre Jason et Lucia
+- **F** : entrer/sortir/voler une voiture — **E** : interagir
+- **K** : sauvegarder — **M** : météo — **🌐** : multijoueur (héberger/rejoindre)
