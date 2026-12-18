@@ -861,7 +861,7 @@ class ChunkManager {
           const topW=w*0.72, topD=d*0.72;
           pushStruct(x, bodyH+(h-bodyH)*0.5, z, topW, h-bodyH, topD, dark);
         }
-        if(detail!=='far'){
+        if(detail==='full'){
           pushStruct(x, 2, z, w+0.8, 4, d+0.8, dark);
         }
         buildings.push({minX:x-(w+0.8)*0.5,maxX:x+(w+0.8)*0.5,minZ:z-(d+0.8)*0.5,maxZ:z+(d+0.8)*0.5,maxY:h});
@@ -873,8 +873,8 @@ class ChunkManager {
             return [0.13+rng()*0.09,0.16+rng()*0.10,0.22+rng()*0.12]; };
           const fh=3.1;
           const bodyTop=isTower?bodyH:h;
-          const mf=Math.max(1,Math.min(11,Math.floor((bodyTop-4.2)/fh)));
-          const cX=Math.max(2,Math.floor(w/2.8)), cZ=Math.max(2,Math.floor(d/2.8));
+          const mf=Math.max(1,Math.min(detail==='full'?7:3,Math.floor((bodyTop-4.2)/fh)));
+          const cX=Math.max(2,Math.floor(w/3.2)), cZ=Math.max(2,Math.floor(d/3.2));
           for(let f=0;f<mf;f++){
             const wy=4.4+f*fh+fh*0.5;
             if(wy>bodyTop-1.4)break;
@@ -891,8 +891,8 @@ class ChunkManager {
           }
           if(isTower){
             const topW=w*0.72, topD=d*0.72;
-            const mf2=Math.max(1,Math.min(12,Math.floor((h-bodyH-2)/fh)));
-            const cX2=Math.max(1,Math.floor(topW/2.8)), cZ2=Math.max(1,Math.floor(topD/2.8));
+            const mf2=Math.max(1,Math.min(5,Math.floor((h-bodyH-2)/fh)));
+            const cX2=Math.max(1,Math.floor(topW/3.5)), cZ2=Math.max(1,Math.floor(topD/3.5));
             for(let f=0;f<mf2;f++){
               const wy=bodyH+1.6+f*fh+fh*0.5;
               if(wy>h-1)break;
