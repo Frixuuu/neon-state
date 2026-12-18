@@ -48,6 +48,19 @@ canvas{display:block}
 #saveIndicator{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:#0f0;font-size:24px;z-index:50;opacity:0;transition:opacity .5s}
 #saveIndicator.show{opacity:1}
 #hudHealth,#hudStamina{width:100px;height:8px;background:#222;border:1px solid #555;margin-top:4px;border-radius:2px;overflow:hidden}
+#mpMenu{position:fixed;inset:0;background:rgba(5,5,20,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:200;color:#fff;font-family:system-ui}
+#mpMenu h1{font-size:42px;color:#ffd700;letter-spacing:6px;text-shadow:0 0 24px rgba(255,215,0,.5);margin:0}
+#mpMenu button{background:#16203a;color:#fff;border:1px solid #3a4a7a;border-radius:8px;padding:10px 22px;font-size:16px;cursor:pointer}
+#mpMenu button:hover{background:#24345e}
+#mpMenu input{background:#0d1330;color:#fff;border:1px solid #3a4a7a;border-radius:8px;padding:10px;font-size:16px;width:190px;text-align:center;outline:none}
+#mpStatus{color:#889;font-size:13px}
+#mpRoom{color:#4f4;font-size:14px;display:none;gap:8px;align-items:center}
+#mpRoom.show{display:flex}
+#mpRoom b{color:#fff}
+#mpRoom button{padding:4px 12px;font-size:13px}
+#mpJoinRow{display:flex;gap:8px}
+#mpPlayers{position:fixed;bottom:110px;left:16px;font-size:11px;color:#8f8;z-index:10;text-shadow:0 1px 2px #000;pointer-events:none}
+#mpMenu.hidden{display:none}
 #hudHealthFill{height:100%;background:#44ff44;width:100%;transition:width 0.2s}
 #hudStaminaFill{height:100%;background:#4ff;width:100%;transition:width 0.1s}
 </style>
@@ -69,7 +82,7 @@ canvas{display:block}
 <div id="missionHud" class="hidden"><div class="title" id="missionTitle">—</div><div id="missionText">—</div></div>
 <div id="dialogBox" class="hidden"><div class="speaker" id="dialogSpeaker">—</div><div id="dialogText">—</div></div>
 <div id="toast"></div>
-<div id="controls">ZQSD · Souris · Clic tir · Clic droit viser (laser + slowmo) · 1-4 armes · Tab switch · F intéragir · K save · Shift sprint · Espace saut / frein à main · Échap souris</div>
+<div id="controls">ZQSD · Souris · Clic tir · Clic droit viser (laser + slowmo) · 1-4 armes · Tab switch · F intéragir · K save · Shift sprint · Espace saut / frein à main · Échap souris/menu</div>
 <button id="customizeBtn">🎨 Personnaliser</button>
 <div id="customizePanel" class="hidden">
 <div class="cp-header"><h2>Personnage</h2><button id="customizeClose">✕</button></div>
@@ -96,7 +109,17 @@ canvas{display:block}
 <div id="fps">-- FPS</div>
 <div id="stats"></div>
 <div id="saveIndicator">💾 Sauvegardé</div>
+<div id="mpPlayers"></div>
+<div id="mpMenu">
+  <h1>NEON STATE</h1>
+  <div id="mpStatus">Multijoueur P2P — les navigateurs se connectent directement</div>
+  <button id="mpSolo">Jouer en solo</button>
+  <button id="mpHost">🎮 Héberger une partie</button>
+  <div id="mpJoinRow"><input id="mpCode" placeholder="Code de partie" maxlength="12"><button id="mpJoin">Rejoindre</button></div>
+  <div id="mpRoom">Code de la partie : <b id="mpRoomCode">----</b> <button id="mpCopy">Copier</button></div>
+</div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
 </script>
@@ -2056,6 +2079,7 @@ const Combat = {
     camera.getWorldDirection(this._shootDir);
     const maxDist=120;
     
+    let shotEnd=null;
     for(let pellet=0;pellet<w.pellets;pellet++){
       const dir=this._shootDir.clone();
       if(w.spread>0){
@@ -2073,6 +2097,15 @@ const Combat = {
         hitPoint = copHits[0].point;
         hitSomething = true;
         Cops.damage(copHits[0].index, w.damage * stats.damageMul);
+      }
+      // Test autres joueurs
+      if(!hitSomething){
+        const mpHit=MP.raycast(this._shootOrigin,dir,maxDist);
+        if(mpHit){
+          hitPoint=mpHit.point; hitSomething=true;
+          MP.hit(mpHit.id, w.damage*stats.damageMul);
+          wanted.add(1);
+        }
       }
       
       // Test NPCs
@@ -2102,6 +2135,7 @@ const Combat = {
       const gunPos=new THREE.Vector3(playerPos.x+go.x,1.35,playerPos.z+go.z);
       this.createTracer(gunPos,hitPoint,w.color);
       if(hitSomething)this.createImpact(hitPoint);
+      shotEnd=hitPoint;
     }
     
     NPC.broadcastGunshot(playerPos.x,playerPos.z,currentWeapon==='sniper'?60:35);
@@ -2112,6 +2146,12 @@ const Combat = {
     this.muzzleFlashMesh.position.set(playerPos.x+go.x,1.35,playerPos.z+go.z);
     this.muzzleFlashMesh.material.opacity=1;
     this.muzzleFlashTimer=0.08;
+    if(MP.active()&&MP.anyOpen()){
+      MP.broadcast({t:'shot',
+        o:[this.muzzleFlashMesh.position.x,this.muzzleFlashMesh.position.y,this.muzzleFlashMesh.position.z],
+        e:shotEnd?[shotEnd.x,shotEnd.y,shotEnd.z]:[0,0,0],
+        c:w.color});
+    }
   },
   
   raycastBuildings(origin,direction,maxDist){
@@ -2259,6 +2299,7 @@ const hudDialog=document.getElementById('dialogBox');
 const hudToast=document.getElementById('toast');
 const hudHealthFill = document.getElementById('hudHealthFill');
 const hudStaminaFill = document.getElementById('hudStaminaFill');
+const hudPlayers = document.getElementById('mpPlayers');
 
 const hudCompass = document.createElement('div');
 hudCompass.style.cssText = 'position:fixed;top:50%;left:20px;font-size:32px;color:#ffd700;text-shadow:0 2px 4px #000;pointer-events:none;z-index:12;display:none;';
@@ -2898,7 +2939,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit2') Combat.switchTo('shotgun');
   if(e.code==='Digit3') Combat.switchTo('smg');
   if(e.code==='Digit4') Combat.switchTo('sniper');
-  if(e.code==='Escape') document.exitPointerLock?.();
+  if(e.code==='Escape'){ document.exitPointerLock?.(); showMpMenu(); }
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
 renderer.domElement.addEventListener('click',()=>{
@@ -3201,6 +3242,7 @@ let fpsAccum=0, fpsFrames=0;
 let lastChunkKey='';
 const FIXED_DT=1/60;
 let missionCheckTimer=0;
+let mpTimer=0;
 
 function animate(now){
   requestAnimationFrame(animate);
@@ -3271,6 +3313,10 @@ function animate(now){
   NPCHealthBars.update();
   NPCDialog.update(effectiveDt,px,pz);
 
+  mpTimer+=effectiveDt;
+  if(mpTimer>0.1){ mpTimer=0; if(MP.active()&&MP.anyOpen())MP.sendState(); }
+  MP.update(effectiveDt);
+
   missionCheckTimer+=effectiveDt;
   if(missionCheckTimer>0.2){
     missionCheckTimer=0;
@@ -3335,11 +3381,182 @@ function animate(now){
   }
   const info=renderer.info;
   hudStats.textContent=`draw:${info.render.calls} tri:${info.render.triangles} chunks:${chunks.chunks.size} npc:${NPC.activeCount} car:${Traffic.activeCount} cop:${Cops.list.length}`;
+  hudPlayers.textContent=MP.active()?(MP.anyOpen()?`🌐 ${1+MP.remotes.size} joueur(s)${MP.isHost&&MP.code?' · code '+MP.code:''}`:'🌐 En attente de joueurs…'):'';
 
   // CULLING PUISSANT — par frame
   chunks.updateVisibility(camera);
   renderer.render(scene,camera);
 }
+
+// ============================================================
+// MULTIJOUEUR P2P (PeerJS) — hôte = relais, invités connectés à l'hôte
+// ============================================================
+function makeGhostCar(){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(boxGeo,new THREE.MeshLambertMaterial({color:0x2266cc}));
+  body.scale.set(1.9,0.55,4.0); body.position.y=0.72; g.add(body);
+  const cab=new THREE.Mesh(boxGeo,new THREE.MeshLambertMaterial({color:0x1a1a2a}));
+  cab.scale.set(1.7,0.55,1.9); cab.position.set(0,1.35,-0.15); g.add(cab);
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  scene.add(g);
+  return g;
+}
+
+const MP = {
+  peer:null, isHost:false, hostConn:null, conns:new Map(), remotes:new Map(),
+  code:null,
+  active(){ return !!this.peer; },
+  anyOpen(){
+    if(this.isHost){ for(const c of this.conns.values()) if(c.open) return true; return false; }
+    return !!(this.hostConn && this.hostConn.open);
+  },
+  initHost(){
+    const code=Math.random().toString(36).slice(2,6);
+    this.code=code; this.isHost=true;
+    this.peer=new Peer('neonstate-'+code);
+    this.peer.on('open',()=>{
+      document.getElementById('mpRoomCode').textContent=code;
+      mpRoom.classList.add('show');
+      showToast('🎮 Partie créée — code '+code,6000);
+    });
+    this.peer.on('connection',conn=>{
+      this.conns.set(conn.peer,conn);
+      const rid='g:'+conn.peer;
+      this.addRemote(rid);
+      conn.on('data',d=>this.onHostData(conn,d));
+      conn.on('close',()=>{ this.conns.delete(conn.peer); this.removeRemote(rid); showToast('👋 Un joueur est parti',2000); });
+    });
+    this.peer.on('error',e=>showToast('⚠️ Réseau : '+e.type,3000));
+  },
+  join(code){
+    if(typeof Peer==='undefined'){ showToast('⚠️ PeerJS non chargé',3000); return; }
+    this.peer=new Peer();
+    this.isHost=false;
+    this.peer.on('open',()=>{
+      const conn=this.peer.connect('neonstate-'+code);
+      this.hostConn=conn;
+      conn.on('open',()=>{ showToast('🔗 Connecté à la partie '+code,3000); this.addRemote('host'); });
+      conn.on('data',d=>this.onGuestData(d));
+      conn.on('close',()=>{ showToast('🔌 Hôte déconnecté',3000); this.removeRemote('host'); });
+    });
+    this.peer.on('error',e=>{
+      showToast(e.type==='peer-unavailable'?'⚠️ Partie introuvable':'⚠️ Réseau : '+e.type,3000);
+    });
+  },
+  addRemote(id){
+    if(this.remotes.has(id))return;
+    const avatar=new HumanCharacter();
+    avatar.setShirt('#8822aa');
+    avatar.group.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+    scene.add(avatar.group);
+    this.remotes.set(id,{avatar,car:makeGhostCar(),x:0,y:0,z:0,ax:null,az:null,facing:0,iv:0,vx:0,vz:0,vy:0});
+  },
+  removeRemote(id){
+    const r=this.remotes.get(id); if(!r)return;
+    scene.remove(r.avatar.group); scene.remove(r.car);
+    this.remotes.delete(id);
+  },
+  send(msg){
+    if(this.isHost){ for(const c of this.conns.values()) if(c.open)c.send(msg); }
+    else if(this.hostConn&&this.hostConn.open)this.hostConn.send(msg);
+  },
+  sendState(){
+    this.send({t:'s',x:player.pos.x,y:player.pos.y,z:player.pos.z,f:character.facing,
+      iv:player.inVehicle?1:0,vx:vehicle.pos.x,vz:vehicle.pos.z,vy:vehicle.yaw,
+      hp:GameState.playerHealth});
+  },
+  onHostData(conn,d){
+    if(!d||typeof d!=='object')return;
+    const rid='g:'+conn.peer;
+    if(d.t==='s'){
+      const msg={...d,id:rid};
+      for(const [pid,c] of this.conns) if(pid!==conn.peer&&c.open)c.send(msg);
+      this.updateRemote(rid,d);
+    } else if(d.t==='shot'){
+      for(const [pid,c] of this.conns) if(pid!==conn.peer&&c.open)c.send(d);
+      this.onRemoteShot(d);
+    } else if(d.t==='dmg'){
+      if(d.to==='host')this.applyDamage(d.n);
+      else { const c=this.conns.get((d.to||'').slice(2)); if(c&&c.open)c.send(d); }
+    }
+  },
+  onGuestData(d){
+    if(!d||typeof d!=='object')return;
+    if(d.t==='s')this.updateRemote(d.id||'host',d);
+    else if(d.t==='shot')this.onRemoteShot(d);
+    else if(d.t==='dmg')this.applyDamage(d.n);
+  },
+  onRemoteShot(d){
+    Combat.createTracer(new THREE.Vector3(d.o[0],d.o[1],d.o[2]),new THREE.Vector3(d.e[0],d.e[1],d.e[2]),d.c||0xffee44);
+    NPC.broadcastGunshot(d.o[0],d.o[2],35);
+  },
+  applyDamage(n){
+    GameState.playerHealth=Math.max(0,GameState.playerHealth-n);
+    if(GameState.playerHealth<=0)Cops.playerDied();
+  },
+  updateRemote(id,d){
+    if(!this.remotes.has(id))this.addRemote(id);
+    const r=this.remotes.get(id);
+    r.x=d.x||0; r.y=d.y||0; r.z=d.z||0; r.facing=d.f||0;
+    r.iv=d.iv?1:0; r.vx=d.vx||0; r.vz=d.vz||0; r.vy=d.vy||0;
+    if(r.ax===null){ r.ax=r.x; r.az=r.z; }
+  },
+  raycast(origin,direction,maxDist){
+    let best=null,bestD=Infinity;
+    const test=(id,cx,cy,cz,r)=>{
+      const dx=cx-origin.x,dy=cy-origin.y,dz=cz-origin.z;
+      const proj=dx*direction.x+dy*direction.y+dz*direction.z;
+      if(proj<0||proj>maxDist)return;
+      const qx=origin.x+direction.x*proj,qy=origin.y+direction.y*proj,qz=origin.z+direction.z*proj;
+      const dSq=(qx-cx)**2+(qy-cy)**2+(qz-cz)**2;
+      if(dSq<r*r&&proj<bestD){bestD=proj;best={id,point:new THREE.Vector3(qx,qy,qz)};}
+    };
+    for(const [id,r] of this.remotes){
+      if(r.iv)continue;
+      test(id,r.ax,1.2,r.az,0.45);
+      test(id,r.ax,1.68,r.az,0.22);
+    }
+    return best;
+  },
+  hit(id,n){ this.send({t:'dmg',to:id,n}); },
+  update(dt){
+    for(const r of this.remotes.values()){
+      if(r.ax===null){ r.ax=r.x; r.az=r.z; }
+      const px=r.ax,pz=r.az;
+      r.ax+=(r.x-r.ax)*Math.min(1,12*dt);
+      r.az+=(r.z-r.az)*Math.min(1,12*dt);
+      r.avatar.group.visible=!r.iv;
+      if(!r.iv){
+        r.avatar.setPosition(r.ax,r.y,r.az);
+        r.avatar.setRotation(r.facing);
+        r.avatar.update(dt,{x:(r.ax-px)/Math.max(dt,1e-4),z:(r.az-pz)/Math.max(dt,1e-4)},false,0);
+      }
+      r.car.visible=!!r.iv;
+      if(r.iv){ r.car.position.set(r.vx,0,r.vz); r.car.rotation.y=r.vy; }
+    }
+  },
+};
+
+// ---------- Menu multijoueur ----------
+const mpMenu=document.getElementById('mpMenu');
+const mpStatus=document.getElementById('mpStatus');
+const mpRoom=document.getElementById('mpRoom');
+const mpResume=document.getElementById('mpResume');
+function showMpMenu(){ mpMenu.classList.remove('hidden'); mpResume.style.display=MP.active()?'block':'none'; }
+function hideMpMenu(){ mpMenu.classList.add('hidden'); }
+document.getElementById('mpSolo').onclick=()=>{ hideMpMenu(); renderer.domElement.requestPointerLock(); };
+document.getElementById('mpHost').onclick=()=>{
+  if(typeof Peer==='undefined'){ mpStatus.textContent='⚠️ PeerJS non chargé — connexion internet requise'; return; }
+  MP.initHost(); hideMpMenu(); renderer.domElement.requestPointerLock();
+};
+document.getElementById('mpJoin').onclick=()=>{
+  const c=document.getElementById('mpCode').value.trim();
+  if(!c){ mpStatus.textContent='Entre un code de partie'; return; }
+  if(typeof Peer==='undefined'){ mpStatus.textContent='⚠️ PeerJS non chargé — connexion internet requise'; return; }
+  MP.join(c); hideMpMenu(); renderer.domElement.requestPointerLock();
+};
+document.getElementById('mpCopy').onclick=()=>{ if(navigator.clipboard)navigator.clipboard.writeText(MP.code||''); showToast('📋 Code copié',1200); };
+mpResume.onclick=()=>{ hideMpMenu(); renderer.domElement.requestPointerLock(); };
 
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;
