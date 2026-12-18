@@ -604,20 +604,13 @@ character.group.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
 
 // === PROTAGONISTES ===
 const PROTAG_DEFAULTS = {
-  jason: {skin:'#d4a574',hair:'#2a1a0a',hairStyle:'short',shirt:'#2d5aa0',pants:'#2a2a3a',hat:'cap'},
+  jason: {skin:'#d4a574',hair:'#2a1a0a',hairStyle:'short',shirt:'#2d5aa0',pants:'#2a2a3a',hat:'none'},
   lucia: {skin:'#a87a5a',hair:'#1a1a1a',hairStyle:'long',shirt:'#cc2233',pants:'#1a1a1a',hat:'none'},
 };
 const PROTAG_STATS = {
-  jason: {name:'Jason « Le Fauve »', damageMul:1.35, fireRateMul:1.0, healthMul:1.5, walkMul:1.0},
-  lucia: {name:'Lucia « Le Fantôme »', damageMul:1.0, fireRateMul:0.6, healthMul:0.9, walkMul:1.15},
+  jason: {name:'Jason', damageMul:1.2, fireRateMul:1.0},
+  lucia: {name:'Lucia', damageMul:1.0, fireRateMul:0.7},
 };
-function applyProtagStats(){
-  const st=PROTAG_STATS[currentProtag];
-  const ratio=GameState.playerMaxHealth>0?GameState.playerHealth/GameState.playerMaxHealth:1;
-  GameState.playerMaxHealth=Math.round(100*st.healthMul);
-  GameState.playerHealth=Math.max(1,Math.round(GameState.playerMaxHealth*ratio));
-  hudProtag.textContent=st.name;
-}
 let protagConfigs = { jason: {...PROTAG_DEFAULTS.jason}, lucia: {...PROTAG_DEFAULTS.lucia} };
 let currentProtag = 'jason';
 let charCfg = protagConfigs.jason;
@@ -2283,7 +2276,7 @@ function switchProtagonist(){
   protagConfigs[currentProtag]={...charCfg};
   currentProtag = currentProtag==='jason'?'lucia':'jason';
   charCfg = protagConfigs[currentProtag];
-  applyCharCfg(); refreshSwatches(); applyProtagStats();
+  applyCharCfg(); refreshSwatches();
   document.getElementById('protag').textContent = PROTAG_STATS[currentProtag].name;
   showToast(`Switched to ${PROTAG_STATS[currentProtag].name}`);
   AudioFX.playPickup();
@@ -2467,136 +2460,28 @@ const WaypointSystem = {
 // ============================================================
 // MISSIONS
 // ============================================================
-// ============================================================
-// HISTOIRE — 5 ACTES (Jason « Le Fauve » & Lucia « Le Fantôme »)
-// ============================================================
-const STORY = [
-  { id:'story1', protag:'jason', title:'Acte 1 — Le premier boulot', reward:800,
-    intro:[
-      {s:'Jason', t:'Neon State, 2h du matin. Marco a un boulot pour nous, Lucia.'},
-      {s:'Lucia', t:'« Un boulot propre », dit-il toujours. La dernière fois, ça a fini en trois voitures grillées.'},
-      {s:'Jason', t:'Cette fois c\'est du règlement de comptes. Deux cibles, quartier nord. Rapidement et proprement.'},
-      {s:'Lucia', t:'Rappels : K sauvegarde, Tab pour switcher entre nous, 1-4 les armes, clic droit pour viser, F pour les voitures.'},
-    ],
-    steps:[
-      {type:'goto', pos:{x:25,z:25}, text:'Rejoins Marco au point jaune'},
-      {type:'dialog', speaker:'Marco', text:'Les deux types traînent au quartier nord. Fais disparaître ça, et vite.'},
-      {type:'goto', pos:{x:-40,z:40}, text:'Rends-toi au quartier nord'},
-      {type:'kill', count:2, text:'Élimine les 2 cibles'},
-      {type:'goto', pos:{x:40,z:-40}, text:'Retourne à la planque toucher ta part'},
-    ],
-    outro:[
-      {s:'Lucia', t:'Propre. Trop propre pour Marco, ça me met la puce à l\'oreille.'},
-      {s:'Jason', t:'Un boulot payé, c\'est un boulot fini. La banque, c\'est la prochaine étape.'},
-    ]},
-  { id:'story2', protag:'lucia', title:'Acte 2 — La banque de Neon', reward:3500,
-    intro:[
-      {s:'Lucia', t:'La First Neon Bank. Blindée côté voûte, mais il y a une faille côté livraison.'},
-      {s:'Jason', t:'Tu mènes le braquage, je couvre. Appuie sur Tab : c\'est toi qui ouvres le bal.'},
-    ],
-    steps:[
-      {type:'switch', protag:'lucia', text:'Appuie sur Tab : c\'est Lucia qui mène le braquage'},
-      {type:'goto', pos:{x:60,z:-40}, text:'Approche-toi de la banque'},
-      {type:'dialog', speaker:'Lucia', text:'Silence radio. On ne tire que si il le faut.'},
-      {type:'kill', count:3, text:'Neutralise les 3 gardes'},
-      {type:'escape', wanted:3, text:'L\'alarme a filé : perds la police (retombe à 0 étoile)'},
-      {type:'goto', pos:{x:40,z:-40}, text:'Rejoins la planque avec le butin'},
-    ],
-    outro:[
-      {s:'Jason', t:'On est riches. Alors pourquoi Marco appelle déjà ?'},
-      {s:'Marco', t:'Le butin est saisi. Vos noms circulent dans toutes les commissariats. Vous êtes brûlés.'},
-      {s:'Lucia', t:'Quelqu\'un nous a vendues. Et je commence à deviner qui.'},
-    ]},
-  { id:'story3', protag:'jason', title:'Acte 3 — Trahison', reward:2500,
-    intro:[
-      {s:'Jason', t:'Lucia a disparu. Et Marco a encore « un dernier boulot » pour moi.'},
-      {s:'Marco', t:'Les hommes de Vega t\'attendent à l\'entrepôt. Confiance, Jason.'},
-      {s:'Jason', t:'La confiance, c\'est ce qui paie les balles. Cette fois je viens armé.'},
-    ],
-    steps:[
-      {type:'switch', protag:'jason', text:'Appuie sur Tab : Jason règle ses comptes'},
-      {type:'goto', pos:{x:-80,z:60}, text:'File à l\'entrepôt d\'où part l\'appel'},
-      {type:'kill', count:4, text:'Élimine les 4 hommes de main de Vega'},
-      {type:'escape', wanted:3, text:'Disparaît : fais tomber ton niveau de recherche à 0'},
-      {type:'goto', pos:{x:40,z:-40}, text:'Revient te planquer à la planque'},
-    ],
-    outro:[
-      {s:'Jason', t:'Le téléphone de l\'un d\'eux... des messages pour LUCIA. Elle est dans leur réseau.'},
-      {s:'Jason', t:'Elle travaille pour Vega ? Ou elle a infiltré leur réseau pour nous sauver ?'},
-    ]},
-  { id:'story4', protag:'lucia', title:'Acte 4 — La cavalière', reward:3000,
-    intro:[
-      {s:'Lucia', t:'Jason, si tu entends ça : je file voir Vega moi-même. Ne me suis pas.'},
-      {s:'Jason', t:'Comme si tu allais m\'obéir. Je prends le volant et je te couvre à distance.'},
-    ],
-    steps:[
-      {type:'switch', protag:'lucia', text:'Appuie sur Tab : Lucia file vers les docks'},
-      {type:'stealvehicle', text:'Vole un véhicule (appuie sur F près d\'une voiture)'},
-      {type:'drive', pos:{x:-80,z:-80}, text:'Fonce aux docks — en voiture jusqu\'au point jaune'},
-      {type:'kill', count:3, text:'Neutralise les 3 sbires postés aux docks'},
-      {type:'escape', wanted:3, text:'La police a surgi aux docks : sème-la (0 étoile)'},
-    ],
-    outro:[
-      {s:'Lucia', t:'J\'ai pris les registres de Vega : Marco et lui sont associés depuis le début.'},
-      {s:'Jason', t:'Alors on leur prend tout. Lui, son argent, sa ville.'},
-    ]},
-  { id:'story5', protag:'jason', title:'Acte 5 — La chute de Vega', reward:12000,
-    intro:[
-      {s:'Jason', t:'C\'est fini, Vega. Ta banque, ton fixer, tes docks. Tout retombe sur toi.'},
-      {s:'Vega', t:'Vous êtes deux insectes. Ma police, mes hommes... vous ne sortirez pas du quartier.'},
-      {s:'Lucia', t:'Dos à dos, comme au premier jour. Fais-moi confiance, Jason.'},
-    ],
-    steps:[
-      {type:'switch', protag:'jason', text:'Appuie sur Tab : Jason ouvre le bal'},
-      {type:'goto', pos:{x:0,z:0}, text:'Rejoins la place centrale où t\'attend Vega'},
-      {type:'dialog', speaker:'Vega', text:'Vous êtes tombés dans mon piège. Tout le quartier est à moi.'},
-      {type:'kill', count:5, text:'Élimine les 5 hommes de main de Vega'},
-      {type:'survive', wanted:4, time:30, text:'Survis 30 secondes avec 4 étoiles de recherche'},
-      {type:'goto', pos:{x:40,z:-40}, text:'Rejoins Lucia à la planque pour l\'épilogue'},
-    ],
-    outro:[
-      {s:'Jason', t:'Vega est sous les verrous. Marco a fui la ville sans un dollar.'},
-      {s:'Lucia', t:'Neon State est à nous. Ou plutôt... on est à Neon State.'},
-      {s:'Jason', t:'Prochain boulot, Lucia ?'},
-      {s:'Lucia', t:'Celui qu\'on choisit. Pour une fois.'},
-    ]},
+const MISSIONS = [
+  { id:'tutorial', title:'Le premier boulot', reward:500, steps:[
+    {type:'goto', pos:{x:25,z:25}, text:'Rejoins le contact au point jaune'},
+    {type:'dialog', speaker:'Marco', text:'Bienvenue à Neon. Va éliminer 2 cibles au nord.'},
+    {type:'goto', pos:{x:-40,z:40}, text:'Rends-toi à la zone'},
+    {type:'kill', count:2, text:'Élimine 2 PNJ'},
+    {type:'goto', pos:{x:0,z:0}, text:'Retourne au point de départ'},
+  ]},
+  { id:'heist', title:'Braquage de banque', reward:3000, steps:[
+    {type:'goto', pos:{x:60,z:-40}, text:'Approche-toi de la banque'},
+    {type:'dialog', speaker:'Lucia', text:'On y va. Fais feu sur tout ce qui bouge.'},
+    {type:'kill', count:3, text:'Neutralise les gardes'},
+    {type:'escape', wanted:3, text:'Perds la police (niveau 3)'},
+    {type:'goto', pos:{x:40,z:-40}, text:'Retourne au safehouse'},
+  ]},
+  { id:'chase', title:'Course poursuite', reward:1500, steps:[
+    {type:'dialog', speaker:'Marco', text:'Vole une voiture et suis le trajet.'},
+    {type:'stealvehicle', text:'Vole un véhicule du trafic (F près d\'une voiture)'},
+    {type:'goto', pos:{x:-80,z:-80}, text:'Conduis jusqu\'à la destination'},
+    {type:'goto', pos:{x:40,z:-40}, text:'Retourne au safehouse'},
+  ]},
 ];
-
-const Story = {
-  idx:0, queue:[], dlgTimer:0, onDone:null,
-  start(){
-    const next=STORY.findIndex(a=>!GameState.completedMissions.includes(a.id));
-    if(next<0){ showToast('🌟 Histoire terminée ! Neon State est à toi.',5000); return; }
-    this.idx=next;
-    const act=STORY[next];
-    this.play(act.intro,()=>{ MissionSystem.start(act); });
-  },
-  play(lines,onDone){
-    this.queue=lines.map(l=>({s:l.s,t:l.t}));
-    this.onDone=onDone||null;
-    this._next();
-  },
-  _next(){
-    const l=this.queue.shift();
-    if(!l){ const cb=this.onDone; this.onDone=null; if(cb)cb(); return; }
-    showDialog(l.s,l.t,4500);
-    this.dlgTimer=4.7;
-  },
-  update(dt){
-    if(!this.queue.length)return;
-    this.dlgTimer-=dt;
-    if(this.dlgTimer<=0)this._next();
-  },
-  onMissionComplete(id){
-    const i=STORY.findIndex(a=>a.id===id);
-    if(i<0)return;
-    const act=STORY[i];
-    if(i>=STORY.length-1){ this.play(act.outro,null); return; }
-    const next=STORY[i+1];
-    this.idx=i+1;
-    this.play(act.outro,()=>{ this.play(next.intro,()=>{ MissionSystem.start(next); }); });
-  },
-};
 
 const MissionSystem = {
   activeMission:null, stepIndex:0, stepProgress:0, stepStartTime:0,
@@ -2615,7 +2500,7 @@ const MissionSystem = {
     this.stepProgress=0;
     this.stepStartTime=performance.now();
     hudMissionText.textContent=step.text||'';
-    if(step.type==='goto'||step.type==='drive'){ WaypointSystem.set(step.pos,3); }
+    if(step.type==='goto'){ WaypointSystem.set(step.pos,3); }
     else if(step.type==='dialog'){
       showDialog(step.speaker,step.text,4000);
       WaypointSystem.clear();
@@ -2639,7 +2524,6 @@ const MissionSystem = {
     WaypointSystem.clear();
     hudMission.classList.add('hidden');
     saveGame();
-    Story.onMissionComplete(m.id);
   },
   update(dt,px,pz){
     if(!this.activeMission)return;
@@ -2648,18 +2532,6 @@ const MissionSystem = {
     if(step.type==='goto'){ if(WaypointSystem.isAtWaypoint(px,pz))this.advance(); }
     else if(step.type==='escape'){ if(GameState.wanted.level<=0)this.advance(); }
     else if(step.type==='stealvehicle'){ if(player.inVehicle&&vehicle.isStolen)this.advance(); }
-    else if(step.type==='switch'){ if(currentProtag===step.protag)this.advance(); }
-    else if(step.type==='drive'){ if(player.inVehicle&&WaypointSystem.isAtWaypoint(px,pz))this.advance(); }
-    else if(step.type==='survive'){
-      if(GameState.wanted.level>=(step.wanted||1)){
-        this.stepProgress+=dt;
-        hudMissionText.textContent=step.text+' — '+Math.max(0,Math.ceil(step.time-this.stepProgress))+'s';
-        if(this.stepProgress>=step.time)this.advance();
-      } else {
-        this.stepProgress=0;
-        hudMissionText.textContent=step.text+' (atteins '+(step.wanted||1)+' étoiles)';
-      }
-    }
   },
   onNpcKilled(){
     if(!this.activeMission)return;
@@ -2781,7 +2653,7 @@ const Minimap = {
     // Joueur (flèche)
     ctx.save();
     ctx.translate(c,c);
-    ctx.rotate(Math.PI - pyaw);
+    ctx.rotate(-pyaw);
     ctx.fillStyle='#ffffff';
     ctx.beginPath();
     ctx.moveTo(0,-6); ctx.lineTo(4,4); ctx.lineTo(0,2); ctx.lineTo(-4,4);
@@ -3101,7 +2973,7 @@ function handleInteract(){
     player.vel.set(0,0,0);
     character.setVisible(true);
     character.setPosition(player.pos.x,0,player.pos.z);
-    camRig.yaw=vehicle.yaw+Math.PI;
+    camRig.yaw=vehicle.yaw;
     hudCross.classList.remove('vehicle');
     vehicle.isStolen=false;
     return;
@@ -3151,8 +3023,7 @@ function updatePlayerPhysics(dt){
   else stamina = Math.min(100, stamina + dt * 15);
   if(len>0.01){
     mx/=len; mz/=len;
-    const pm=PROTAG_STATS[currentProtag].walkMul;
-    const speed = (wantSprint && !aiming) ? CONFIG.playerSprintSpeed*pm : CONFIG.playerWalkSpeed*pm*(aiming ? 0.55 : 1);
+    const speed = (wantSprint && !aiming) ? CONFIG.playerSprintSpeed : CONFIG.playerWalkSpeed * (aiming ? 0.55 : 1);
     player.vel.x=mx*speed; player.vel.z=mz*speed;
   } else {player.vel.x=0;player.vel.z=0;}
   if(player.onGround&&keys.Space){player.vel.y=CONFIG.playerJumpVelocity;player.onGround=false;}
@@ -3235,7 +3106,7 @@ function updateVehiclePhysics(dt){
   const steerInput=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   const sf=Math.min(1,Math.abs(vF)/6)*(1-Math.min(0.6,Math.abs(vF)/CONFIG.vehicleMaxSpeed*0.6));
   vehicle.steer+=((active?steerInput:0)*sf-vehicle.steer)*Math.min(1,CONFIG.vehicleSteerLerp*dt);
-  vehicle.yaw-=vehicle.steer*CONFIG.vehicleTurnRate*dt*(vF<0?-1:1);
+  vehicle.yaw+=vehicle.steer*CONFIG.vehicleTurnRate*dt*(vF<0?-1:1);
   const grip=handbrake?CONFIG.vehicleDriftGrip:CONFIG.vehicleGrip;
   vL*=Math.max(0,1-grip*dt);
   const nfx=Math.sin(vehicle.yaw), nfz=Math.cos(vehicle.yaw);
@@ -3256,8 +3127,8 @@ function updateVehiclePhysics(dt){
   }
   const rollDelta=vF*dt/0.4;
   for(const w of vehicleWheels)w.rotation.x-=rollDelta;
-  vehicleWheels[0].rotation.y=-vehicle.steer*0.5;
-  vehicleWheels[1].rotation.y=-vehicle.steer*0.5;
+  vehicleWheels[0].rotation.y=vehicle.steer*0.5;
+  vehicleWheels[1].rotation.y=vehicle.steer*0.5;
 }
 
 function checkCarNpcCollision(dt){
@@ -3290,7 +3161,7 @@ function updateCamera(dt){
   const aimingCam = aiming && !player.inVehicle;
   if(player.inVehicle){
     tx=vehicle.pos.x; ty=1.9; tz=vehicle.pos.z;
-    camRig.yaw=lerpAngle(camRig.yaw,vehicle.yaw+Math.PI,2.5*dt);
+    camRig.yaw=lerpAngle(camRig.yaw,vehicle.yaw,2.5*dt);
     camRig.pitch+=(0.30-camRig.pitch)*Math.min(1,2.5*dt);
     lookAheadX=Math.sin(vehicle.yaw)*3;
     lookAheadZ=Math.cos(vehicle.yaw)*3;
@@ -3447,7 +3318,6 @@ function animate(now){
   mpTimer+=effectiveDt;
   if(mpTimer>0.1){ mpTimer=0; if(MP.active()&&MP.anyOpen())MP.sendState(); }
   MP.update(effectiveDt);
-  Story.update(effectiveDt);
 
   missionCheckTimer+=effectiveDt;
   if(missionCheckTimer>0.2){
@@ -3724,12 +3594,11 @@ NPC.damage = function(index, amount) {
 };
 
 const loaded=loadGame();
-applyProtagStats();
 if(!loaded){
-  setTimeout(()=>{ Story.start(); },1500);
+  showDialog('Marco','Bienvenue à Neon State. K sauvegarde, Tab switch, 1-4 armes, M météo, clic droit pour viser.',5000);
+  setTimeout(()=>{ if(!MissionSystem.activeMission)MissionSystem.start(MISSIONS[0]); },3000);
 } else {
   showToast('💾 Partie chargée',2000);
-  setTimeout(()=>{ if(!MissionSystem.activeMission)Story.start(); },2000);
 }
 
 for(let i=0;i<30;i++)NPC.maintainPopulation(player.pos.x,player.pos.z);
