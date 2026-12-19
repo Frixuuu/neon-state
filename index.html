@@ -68,6 +68,37 @@ canvas{display:block}
 </head>
 <body>
 <div id="loading">Chargement de Neon State…</div>
+<script>
+(() => {
+  const panel = document.getElementById('loading');
+  const showStartupError = reason => {
+    if (!panel || panel.classList.contains('hidden')) return;
+    const detail = reason && reason.stack ? reason.stack : (reason && reason.message ? reason.message : String(reason || 'Erreur inconnue'));
+    panel.classList.remove('hidden');
+    panel.style.opacity = '1';
+    panel.style.pointerEvents = 'auto';
+    panel.style.flexDirection = 'column';
+    panel.style.gap = '12px';
+    panel.style.padding = '24px';
+    panel.style.maxWidth = 'min(90vw, 760px)';
+    panel.style.fontSize = '14px';
+    panel.style.textAlign = 'center';
+    panel.style.whiteSpace = 'pre-wrap';
+    panel.textContent = 'Erreur au démarrage de Neon State.\n\n' + detail + '\n\nOuvre la console du navigateur pour plus de détails, puis recharge la page.';
+  };
+  window.addEventListener('error', event => {
+    if (!event.message && event.target && event.target !== window) return;
+    showStartupError(event.message || 'Erreur JavaScript pendant l’initialisation.');
+  }, true);
+  window.addEventListener('unhandledrejection', event => showStartupError(event.reason || 'Promesse rejetée pendant l’initialisation.'));
+  window.setTimeout(() => {
+    if (panel && !panel.classList.contains('hidden')) {
+      showStartupError('Le démarrage dépasse 25 secondes. Vérifie le chargement de Three.js et la connexion internet.');
+    }
+  }, 25000);
+})();
+</script>
+
 <div id="hud">
   <div id="state">🚶 À pied</div>
   <div id="wanted" class="hidden">Recherché : —</div>
@@ -3858,7 +3889,19 @@ NPC.damage = function(index, amount) {
   }
 };
 
-// Autosauvegarde : protège la progression lors d'un changement d'onglet ou d'une fermeture.\r\nlet autoSaveTimer = null;\r\nfunction installAutoSave(){\r\n  if(autoSaveTimer!==null)return;\r\n  autoSaveTimer=setInterval(()=>saveGame(false),60000);\r\n  document.addEventListener('visibilitychange',()=>{\r\n    if(document.visibilityState==='hidden')saveGame(false);\r\n  });\r\n  addEventListener('pagehide',()=>saveGame(false));\r\n}\r\ninstallAutoSave();\r\n\r\nconst loaded=loadGame();
+// Autosauvegarde : protège la progression lors d'un changement d'onglet ou d'une fermeture.
+let autoSaveTimer = null;
+function installAutoSave(){
+  if(autoSaveTimer!==null)return;
+  autoSaveTimer=setInterval(()=>saveGame(false),60000);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden')saveGame(false);
+  });
+  addEventListener('pagehide',()=>saveGame(false));
+}
+installAutoSave();
+
+const loaded=loadGame();
 applyProtagStats();
 if(!loaded){
   setTimeout(()=>{ Story.start(); },1500);
