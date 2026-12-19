@@ -3802,7 +3802,7 @@ NPC.damage = function(index, amount) {
   }
 };
 
-const loaded=loadGame();
+// Autosauvegarde : protège la progression lors d'un changement d'onglet ou d'une fermeture.\r\nlet autoSaveTimer = null;\r\nfunction installAutoSave(){\r\n  if(autoSaveTimer!==null)return;\r\n  autoSaveTimer=setInterval(()=>saveGame(),60000);\r\n  document.addEventListener('visibilitychange',()=>{\r\n    if(document.visibilityState==='hidden')saveGame();\r\n  });\r\n  addEventListener('pagehide',()=>saveGame());\r\n}\r\ninstallAutoSave();\r\n\r\nconst loaded=loadGame();
 applyProtagStats();
 if(!loaded){
   setTimeout(()=>{ Story.start(); },1500);
