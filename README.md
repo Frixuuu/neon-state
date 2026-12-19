@@ -6,7 +6,7 @@ Jeu GTA-like en 3D (Three.js) fait avec Mistral AI — un seul fichier HTML, jou
 
 Une fois GitHub Pages activé (*Settings → Pages → Branch `main`, dossier `/ (root)`*), le jeu se lance directement dans le navigateur à l'adresse `https://frixuuu.github.io/neon-state/`, sans rien télécharger.
 
-`index.html` est une copie de la dernière version (v1.4). Pense à le mettre à jour à chaque nouvelle version.
+`index.html` = **branche de travail 2.0** (maintenue par une autre IA, avec autosave) — jouable directement en ligne. Les versions stables restent les fichiers `neon-state v1.X` ci-dessus ; la dernière est **v1.5**.
 
 ## 📥 Versions (la plus récente en haut)
 
