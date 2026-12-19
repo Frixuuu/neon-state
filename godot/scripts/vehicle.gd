@@ -9,6 +9,9 @@ var hp := 60.0
 var max_speed := 26.0
 var accel := 14.0
 var chase_point := Vector3.ZERO
+var body_color := Color(0.55, 0.1, 0.6)
+var cruise := 0.0
+var head_light: SpotLight3D = null
 var lm1: StandardMaterial3D = null
 var lm2: StandardMaterial3D = null
 
@@ -27,7 +30,7 @@ func _build_mesh() -> void:
 	bm.size = Vector3(1.9, 0.55, 4.0)
 	body.mesh = bm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.55, 0.1, 0.6) if not is_police else Color(0.92, 0.92, 0.95)
+	mat.albedo_color = Color(0.92, 0.92, 0.95) if is_police else body_color
 	body.material_override = mat
 	body.position.y = 0.72
 	add_child(body)
@@ -53,6 +56,37 @@ func _build_mesh() -> void:
 		w.rotation = Vector3(0, 0, PI / 2.0)
 		w.position = Vector3(-0.95 if i % 2 == 0 else 0.95, 0.34, 1.35 if i < 2 else -1.35)
 		add_child(w)
+	var hl_mat := StandardMaterial3D.new()
+	hl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hl_mat.albedo_color = Color(1.0, 0.95, 0.8)
+	var tl_mat := StandardMaterial3D.new()
+	tl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tl_mat.albedo_color = Color(0.9, 0.1, 0.1)
+	for sx in [-0.6, 0.6]:
+		var hl := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 0.11
+		hm.height = 0.22
+		hl.mesh = hm
+		hl.material_override = hl_mat
+		hl.position = Vector3(sx, 0.75, 2.02)
+		add_child(hl)
+		var tl := MeshInstance3D.new()
+		var tbox := BoxMesh.new()
+		tbox.size = Vector3(0.3, 0.12, 0.06)
+		tl.mesh = tbox
+		tl.material_override = tl_mat
+		tl.position = Vector3(sx, 0.75, -2.02)
+		add_child(tl)
+	head_light = SpotLight3D.new()
+	head_light.spot_range = 28.0
+	head_light.spot_angle = 38.0
+	head_light.light_energy = 4.0
+	head_light.light_color = Color(1.0, 0.9, 0.75)
+	head_light.position = Vector3(0, 0.9, 1.8)
+	head_light.rotation.y = PI
+	head_light.visible = false
+	add_child(head_light)
 	if is_police:
 		var stripe := MeshInstance3D.new()
 		var sm := BoxMesh.new()
@@ -100,9 +134,11 @@ func _physics_process(delta: float) -> void:
 			var diff := wrapf(want - yaw, -PI, PI)
 			steering = clampf(diff * 1.5, -1.0, 1.0)
 			accel_in = absf(diff) < 1.1
+	elif cruise > 0.0:
+		speed = cruise
 	if accel_in:
 		speed += accel * delta * maxf(0.25, 1.0 - maxf(0.0, speed) / max_speed)
-	elif not (driven and Input.is_physical_key_pressed(KEY_S)):
+	elif not (driven and Input.is_physical_key_pressed(KEY_S)) and cruise <= 0.0:
 		speed -= signf(speed) * minf(absf(speed), 4.0 * delta)
 	speed = clampf(speed, -10.0, max_speed)
 	var sf := minf(1.0, absf(speed) / 6.0)
@@ -115,6 +151,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -4.0
 	move_and_slide()
 	rotation.y = yaw
+	if head_light != null:
+		head_light.visible = driven
 	if lm1 != null:
 		var on := int(Time.get_ticks_msec() / 250) % 2 == 0
 		lm1.albedo_color = Color(1.0, 0.15, 0.15) if on else Color(0.25, 0.0, 0.0)

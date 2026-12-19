@@ -17,6 +17,7 @@ var car
 var building_rects: Array = []
 var peds: Array = []
 var police_cars: Array = []
+var traffic: Array = []
 var police_timer := 0.0
 var decay_timer := 0.0
 var toast_time := 0.0
@@ -42,6 +43,7 @@ func _ready() -> void:
 	car.global_position = Vector3(3, 0.3, 9)
 	car.yaw = 0.0
 	_spawn_peds(24)
+	_spawn_traffic(10)
 	_make_hud()
 	add_child(cam)
 	cam.current = true
@@ -114,6 +116,7 @@ func _physics_process(delta: float) -> void:
 					police_cars.clear()
 					_toast("😌 Tu les as semés !")
 	_update_peds(delta)
+	_update_traffic()
 	if health <= 0.0:
 		_die()
 
@@ -133,6 +136,10 @@ func _process(delta: float) -> void:
 	var dir := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
 	cam.global_position = target - dir * (cos(cam_pitch) * dist) + Vector3(0, sin(cam_pitch) * dist, 0)
 	cam.look_at(target + dir * 3.0)
+	if in_vehicle:
+		cam.fov = 75.0 + minf(14.0, absf(car.speed) * 0.45)
+	elif cam.fov != 75.0:
+		cam.fov = 75.0
 	_update_hud()
 
 func _toggle_vehicle() -> void:
@@ -284,6 +291,37 @@ func _spawn_police() -> void:
 	c.max_speed = 18.0 + wanted * 2.0
 	police_cars.append(c)
 	_toast("🚔 Police en vue !")
+
+func _spawn_traffic(n: int) -> void:
+	var cols := [Color(0.75, 0.72, 0.7), Color(0.2, 0.35, 0.6), Color(0.75, 0.15, 0.15), Color(0.15, 0.5, 0.3), Color(0.8, 0.65, 0.2), Color(0.3, 0.3, 0.35)]
+	for i in range(n):
+		var c := CharacterBody3D.new()
+		c.set_script(VEHICLE_SCRIPT)
+		c.body_color = cols[randi_range(0, cols.size() - 1)]
+		add_child(c)
+		var road_i := randi_range(0, CITY.CELLS)
+		var along := randf_range(-170.0, 170.0)
+		var lane := randf_range(-5.0, 5.0)
+		if randf() < 0.5:
+			c.global_position = Vector3(-CITY.HALF + road_i * CITY.CELL + lane, 0, along)
+			c.yaw = 0.0 if randf() < 0.5 else PI
+		else:
+			c.global_position = Vector3(along, 0, -CITY.HALF + road_i * CITY.CELL + lane)
+			c.yaw = PI / 2.0 if randf() < 0.5 else -PI / 2.0
+		c.cruise = 7.0 + randf() * 4.0
+		traffic.append(c)
+
+func _update_traffic() -> void:
+	for c in traffic:
+		if not is_instance_valid(c):
+			continue
+		var p: Vector3 = c.global_position
+		if absf(p.x) > 186.0:
+			p.x = -signf(p.x) * 184.0
+			c.global_position = p
+		if absf(p.z) > 186.0:
+			p.z = -signf(p.z) * 184.0
+			c.global_position = p
 
 func _target_pos() -> Vector3:
 	return car.global_position if in_vehicle else player.global_position
