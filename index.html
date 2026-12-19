@@ -64,10 +64,33 @@ canvas{display:block}
 #mpPlayers{position:fixed;bottom:110px;left:16px;font-size:11px;color:#8f8;z-index:10;text-shadow:0 1px 2px #000;pointer-events:none}
 #hudHealthFill{height:100%;background:#44ff44;width:100%;transition:width 0.2s}
 #hudStaminaFill{height:100%;background:#4ff;width:100%;transition:width 0.1s}
+#pauseBtn{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:25;background:rgba(8,12,30,.88);border:1px solid #4ff;color:#4ff;padding:7px 13px;border-radius:6px;cursor:pointer;font-weight:700}
+#pausePanel{position:fixed;inset:0;z-index:100;background:rgba(3,5,18,.88);display:flex;align-items:center;justify-content:center;padding:20px}
+#pausePanel.hidden{display:none}
+#pauseCard{width:min(440px,94vw);background:#10182b;border:1px solid #36d9e8;border-radius:14px;padding:24px;color:#eef;font-family:system-ui,sans-serif;box-shadow:0 12px 50px #000b}
+#pauseCard h2{color:#4ff;margin-bottom:8px;letter-spacing:2px}
+#pauseCard p{color:#aab8ca;font-size:13px;margin:0 0 16px}
+.pauseRow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0}
+.pauseRow label{font-size:14px;color:#dce7f7}
+.pauseRow input[type=range]{width:170px;accent-color:#36d9e8}
+.pauseRow select{background:#1b2942;color:#fff;border:1px solid #456;padding:7px;border-radius:6px}
+.pauseActions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.pauseActions button{flex:1;min-width:110px;padding:10px;border:1px solid #36d9e8;border-radius:7px;background:#12313c;color:#fff;cursor:pointer}
+.pauseActions button.primary{background:#087d88;font-weight:700}
 </style>
 </head>
 <body>
 <div id="loading">Chargement de Neon State…</div>
+<button id="pauseBtn" type="button">Ⅱ Pause · Échap</button>
+<div id="pausePanel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+  <div id="pauseCard">
+    <h2 id="pauseTitle">NEON STATE</h2>
+    <p>Jeu en pause · Les commandes et la simulation sont suspendues.</p>
+    <div class="pauseRow"><label for="mouseSensitivity">Sensibilité souris</label><input id="mouseSensitivity" type="range" min="0.5" max="2.5" step="0.1" value="1"></div>
+    <div class="pauseRow"><label for="graphicsQuality">Qualité graphique</label><select id="graphicsQuality"><option value="low">Basse · Mac/modeste</option><option value="medium" selected>Moyenne</option><option value="high">Élevée</option></select></div>
+    <div class="pauseActions"><button id="pauseSave" type="button">Sauvegarder</button><button id="pauseResume" class="primary" type="button">Reprendre</button></div>
+  </div>
+</div>
 <script>
 (() => {
   const panel = document.getElementById('loading');
@@ -3217,6 +3240,40 @@ const NPCDialog = {
 // ============================================================
 const keys = Object.create(null);
 const BLOCK = new Set(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+let gamePaused=false;
+const pausePanel=document.getElementById('pausePanel');
+const pauseButton=document.getElementById('pauseBtn');
+function setPaused(value){
+  gamePaused=!!value;
+  pausePanel.classList.toggle('hidden',!gamePaused);
+  pauseButton.textContent=gamePaused?'▶ Reprendre':'Ⅱ Pause · Échap';
+  if(gamePaused){ aiming=false; aimSlowMo=false; document.exitPointerLock?.(); }
+  else lastTime=performance.now();
+}
+function applyGraphicsQuality(level){
+  const presets={low:{ratio:0.8,shadows:false,fogNear:105,fogFar:270},medium:{ratio:1.2,shadows:true,fogNear:140,fogFar:380},high:{ratio:1.75,shadows:true,fogNear:170,fogFar:460}};
+  const p=presets[level]||presets.medium;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,p.ratio));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=p.shadows;
+  sun.castShadow=p.shadows;
+  scene.fog.near=p.fogNear; scene.fog.far=p.fogFar;
+  CONFIG.fogNear=p.fogNear; CONFIG.fogFar=p.fogFar;
+}
+function loadSettings(){
+  try{const v=JSON.parse(localStorage.getItem('neonstate_settings')||'{}');
+    const sensitivity=Number(v.mouseSensitivity);
+    if(Number.isFinite(sensitivity))document.getElementById('mouseSensitivity').value=Math.max(0.5,Math.min(2.5,sensitivity));
+    const quality=['low','medium','high'].includes(v.graphicsQuality)?v.graphicsQuality:'medium';
+    document.getElementById('graphicsQuality').value=quality;
+    CONFIG.mouseSensitivity=0.0022*Number(document.getElementById('mouseSensitivity').value);
+    applyGraphicsQuality(quality);
+  }catch(e){console.warn('Settings could not be loaded',e);}
+}
+function saveSettings(){
+  const value={mouseSensitivity:Number(document.getElementById('mouseSensitivity').value),graphicsQuality:document.getElementById('graphicsQuality').value};
+  try{localStorage.setItem('neonstate_settings',JSON.stringify(value));showToast('Options enregistrées');}catch(e){showToast('Impossible d’enregistrer les options');}
+}
 let aimSlowMo = false;
 let aiming = false;
 
@@ -3233,10 +3290,17 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit2') Combat.switchTo('shotgun');
   if(e.code==='Digit3') Combat.switchTo('smg');
   if(e.code==='Digit4') Combat.switchTo('sniper');
-  if(e.code==='Escape') document.exitPointerLock?.();
+  if(e.code==='Escape'){e.preventDefault();setPaused(!gamePaused);return;}
   if(e.key && e.key.toLowerCase()==='a' && !player.inVehicle){ aiming=true; aimSlowMo=true; }
+  if(gamePaused){keys[e.code]=false;return;}
 });
 addEventListener('keyup',e=>{keys[e.code]=false; if(e.key && e.key.toLowerCase()==='a'){aiming=false;aimSlowMo=false;}});
+pauseButton.addEventListener('click',()=>setPaused(!gamePaused));
+document.getElementById('pauseResume').addEventListener('click',()=>setPaused(false));
+document.getElementById('pauseSave').addEventListener('click',()=>saveGame());
+document.getElementById('mouseSensitivity').addEventListener('input',e=>{CONFIG.mouseSensitivity=0.0022*Number(e.target.value);});
+document.getElementById('graphicsQuality').addEventListener('change',e=>applyGraphicsQuality(e.target.value));
+loadSettings();
 renderer.domElement.addEventListener('click',()=>{
   AudioFX.ensure();
   if(!document.pointerLockElement) renderer.domElement.requestPointerLock();
@@ -3547,6 +3611,7 @@ function animate(now){
   lastTime=now;
   let dt = realDt > 0.05 ? 0.05 : realDt;
   const effectiveDt = aimSlowMo ? dt * 0.35 : dt;
+  if(gamePaused){ renderer.render(scene,camera); return; }
 
   let remaining=effectiveDt;
   while(remaining>1e-5){
