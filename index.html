@@ -2457,9 +2457,10 @@ function showSaveIndicator(){
   clearTimeout(showSaveIndicator._t);
   showSaveIndicator._t=setTimeout(()=>saveIndicator.classList.remove('show'),1200);
 }
-function saveGame(){
+function saveGame(showFeedback=true){
   try{
     const data = {
+      schemaVersion:2,
       money:GameState.money,
       wanted:{level:GameState.wanted.level},
       factionRep:GameState.factionRep,
@@ -2468,37 +2469,77 @@ function saveGame(){
       currentProtag, protagConfigs, weaponAmmo,
       playerPos:{x:player.pos.x,z:player.pos.z},
       vehiclePos:{x:vehicle.pos.x,z:vehicle.pos.z,yaw:vehicle.yaw},
+      savedAt:Date.now(),
     };
     localStorage.setItem('neonstate_save',JSON.stringify(data));
-    showSaveIndicator();
-  } catch(e){ console.warn('Save failed',e); }
+    if(showFeedback)showSaveIndicator();
+    return true;
+  } catch(e){
+    console.warn('Save failed (storage unavailable or full)',e);
+    return false;
+  }
 }
 function loadGame(){
   try{
-    const s=localStorage.getItem('neonstate_save');
-    if(!s)return false;
-    const d=JSON.parse(s);
-    GameState.money = d.money||0;
-    GameState.wanted.level = d.wanted?.level||0;
-    GameState.factionRep = d.factionRep||{cops:0,mafia:0,gang:0};
-    GameState.completedMissions = d.completedMissions||[];
-    GameState.ownedWeapons = d.ownedWeapons||['pistol'];
-    if(d.protagConfigs){
-      protagConfigs = {jason:{...PROTAG_DEFAULTS.jason},lucia:{...PROTAG_DEFAULTS.lucia},...d.protagConfigs};
+    const raw=localStorage.getItem('neonstate_save');
+    if(!raw)return false;
+    const d=JSON.parse(raw);
+    const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+    const finite=v=>typeof v==='number'&&Number.isFinite(v);
+    if(!isObject(d))throw new Error('Invalid save: root must be an object');
+
+    // Validate and normalize the complete save before changing live game state.
+    const nextMoney=finite(d.money)&&d.money>=0?d.money:0;
+    const nextWanted=finite(d.wanted?.level)?Math.max(0,Math.min(5,Math.floor(d.wanted.level))):0;
+    const nextFaction=isObject(d.factionRep)?{
+      cops:finite(d.factionRep.cops)?d.factionRep.cops:0,
+      mafia:finite(d.factionRep.mafia)?d.factionRep.mafia:0,
+      gang:finite(d.factionRep.gang)?d.factionRep.gang:0,
+    }:{cops:0,mafia:0,gang:0};
+    const nextMissions=Array.isArray(d.completedMissions)?d.completedMissions.filter(v=>typeof v==='string'):[];
+    const nextWeapons=Array.isArray(d.ownedWeapons)?d.ownedWeapons.filter(v=>typeof v==='string'):['pistol'];
+    const nextProtag=d.currentProtag==='lucia'?'lucia':'jason';
+    const nextConfigs={jason:{...PROTAG_DEFAULTS.jason},lucia:{...PROTAG_DEFAULTS.lucia}};
+    if(isObject(d.protagConfigs)){
+      for(const id of ['jason','lucia']){
+        const source=d.protagConfigs[id];
+        if(!isObject(source))continue;
+        for(const key of Object.keys(PROTAG_DEFAULTS[id])){
+          if(typeof source[key]==='string'&&source[key].length<=32)nextConfigs[id][key]=source[key];
+        }
+      }
     }
-    if(d.weaponAmmo)Object.assign(weaponAmmo,d.weaponAmmo);
-    if(d.currentProtag)currentProtag = d.currentProtag;
-    charCfg = protagConfigs[currentProtag];
+    const nextAmmo={};
+    for(const weapon of Object.keys(weaponAmmo)){
+      const value=d.weaponAmmo?.[weapon];
+      nextAmmo[weapon]=finite(value)?Math.max(0,Math.min(weaponMaxAmmo[weapon],Math.floor(value))):weaponAmmo[weapon];
+    }
+    const validPosition=p=>isObject(p)&&finite(p.x)&&finite(p.z);
+    const nextPlayerPos=validPosition(d.playerPos)?d.playerPos:null;
+    const nextVehiclePos=validPosition(d.vehiclePos)&&finite(d.vehiclePos.yaw)?d.vehiclePos:null;
+
+    GameState.money=nextMoney;
+    GameState.wanted.level=nextWanted;
+    GameState.factionRep=nextFaction;
+    GameState.completedMissions=nextMissions;
+    GameState.ownedWeapons=nextWeapons.length?nextWeapons:['pistol'];
+    protagConfigs=nextConfigs;
+    Object.assign(weaponAmmo,nextAmmo);
+    currentProtag=nextProtag;
+    charCfg=protagConfigs[currentProtag];
     applyCharCfg(); refreshSwatches();
-    document.getElementById('protag').textContent = PROTAG_STATS[currentProtag].name;
-    if(d.playerPos)player.pos.set(d.playerPos.x,0,d.playerPos.z);
-    if(d.vehiclePos){
-      vehicle.pos.set(d.vehiclePos.x,0,d.vehiclePos.z);
-      vehicle.yaw=d.vehiclePos.yaw||0;
+    document.getElementById('protag').textContent=PROTAG_STATS[currentProtag].name;
+    if(nextPlayerPos)player.pos.set(nextPlayerPos.x,0,nextPlayerPos.z);
+    if(nextVehiclePos){
+      vehicle.pos.set(nextVehiclePos.x,0,nextVehiclePos.z);
+      vehicle.yaw=nextVehiclePos.yaw;
     }
     updateMoney(); updateWantedHUD(); updateAmmoHUD();
     return true;
-  } catch(e){ console.warn('Load failed',e); return false; }
+  } catch(e){
+    console.warn('Load failed; save was not applied',e);
+    return false;
+  }
 }
 function updateMoney(){ hudMoney.textContent='$'+GameState.money; }
 updateMoney();
@@ -3802,7 +3843,7 @@ NPC.damage = function(index, amount) {
   }
 };
 
-// Autosauvegarde : protège la progression lors d'un changement d'onglet ou d'une fermeture.\r\nlet autoSaveTimer = null;\r\nfunction installAutoSave(){\r\n  if(autoSaveTimer!==null)return;\r\n  autoSaveTimer=setInterval(()=>saveGame(),60000);\r\n  document.addEventListener('visibilitychange',()=>{\r\n    if(document.visibilityState==='hidden')saveGame();\r\n  });\r\n  addEventListener('pagehide',()=>saveGame());\r\n}\r\ninstallAutoSave();\r\n\r\nconst loaded=loadGame();
+// Autosauvegarde : protège la progression lors d'un changement d'onglet ou d'une fermeture.\r\nlet autoSaveTimer = null;\r\nfunction installAutoSave(){\r\n  if(autoSaveTimer!==null)return;\r\n  autoSaveTimer=setInterval(()=>saveGame(false),60000);\r\n  document.addEventListener('visibilitychange',()=>{\r\n    if(document.visibilityState==='hidden')saveGame(false);\r\n  });\r\n  addEventListener('pagehide',()=>saveGame(false));\r\n}\r\ninstallAutoSave();\r\n\r\nconst loaded=loadGame();
 applyProtagStats();
 if(!loaded){
   setTimeout(()=>{ Story.start(); },1500);
