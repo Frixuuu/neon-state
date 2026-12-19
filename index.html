@@ -2928,10 +2928,10 @@ const Garage = {
   getModel(){return VEHICLE_CATALOG.find(v=>v.id===this.activeId)||VEHICLE_CATALOG[0];},
   isNear(pos){const dx=pos.x-this.pos.x,dz=pos.z-this.pos.z;return dx*dx+dz*dz<24;},
   init(){const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,0.11,8,36),new THREE.MeshBasicMaterial({color:0x35d9e8}));ring.rotation.x=-Math.PI/2;ring.position.set(this.pos.x,0.08,this.pos.z);scene.add(ring);this.marker=ring;document.getElementById('garageClose').addEventListener('click',()=>this.close());document.getElementById('garageRepair').addEventListener('click',()=>this.repair());this.applyActive(false);},
-  applyActive(respawn=false){const model=this.getModel();if(this.healthById[model.id]===undefined)this.healthById[model.id]=model.maxHealth;this.healthById[model.id]=Math.max(0,Math.min(model.maxHealth,Number(this.healthById[model.id])||0));vehicleBodyMaterial.color.setHex(model.color);vehicle.maxHealth=model.maxHealth;vehicle.health=this.healthById[model.id];vehicle.speed=0;vehicle.vx=0;vehicle.vz=0;vehicle.steer=0;vehicle.impactCooldown=0;if(respawn&&!player.inVehicle){vehicle.pos.set(this.pos.x+4.6,0,this.pos.z+1.5);vehicle.yaw=0;}},
+  applyActive(respawn=false){const model=this.getModel();if(this.healthById[model.id]===undefined)this.healthById[model.id]=model.maxHealth;this.healthById[model.id]=Math.max(0,Math.min(model.maxHealth,Number(this.healthById[model.id])||0));vehicleBodyMaterial.color.setHex(model.color);vehicle.maxHealth=model.maxHealth;vehicle.health=this.healthById[model.id];vehicleBodyMaterial.color.setHex(model.color).lerp(new THREE.Color(0x222222),1-vehicle.health/vehicle.maxHealth);vehicle.speed=0;vehicle.vx=0;vehicle.vz=0;vehicle.steer=0;vehicle.impactCooldown=0;if(respawn&&!player.inVehicle){vehicle.pos.set(this.pos.x+4.6,0,this.pos.z+1.5);vehicle.yaw=0;}},
   repairCost(){return Math.ceil(Math.max(0,vehicle.maxHealth-vehicle.health)*7);},
-  repair(){const cost=this.repairCost();if(cost<=0){showToast('✅ Véhicule déjà en parfait état');return;}if(GameState.money<cost){showToast('💸 Fonds insuffisants · réparation : $'+cost);return;}GameState.money-=cost;vehicle.health=vehicle.maxHealth;this.healthById[this.activeId]=vehicle.health;updateMoney();saveGame();this.render();showToast('🔧 Véhicule réparé · -$'+cost,2500);},
-  damage(amount){const before=vehicle.health;vehicle.health=Math.max(0,vehicle.health-Math.max(0,amount));this.healthById[this.activeId]=vehicle.health;if(before>50&&vehicle.health<=50)showToast('⚠️ Véhicule endommagé · performances réduites',2500);else if(vehicle.health<=20&&before>20)showToast('🛠️ Moteur très endommagé · rejoins le garage',3000);},
+  repair(){const cost=this.repairCost();if(cost<=0){showToast('✅ Véhicule déjà en parfait état');return;}if(GameState.money<cost){showToast('💸 Fonds insuffisants · réparation : $'+cost);return;}GameState.money-=cost;vehicle.health=vehicle.maxHealth;this.healthById[this.activeId]=vehicle.health;this.applyActive(false);updateMoney();saveGame();this.render();showToast('🔧 Véhicule réparé · -$'+cost,2500);},
+  damage(amount){const before=vehicle.health;vehicle.health=Math.max(0,vehicle.health-Math.max(0,amount));this.healthById[this.activeId]=vehicle.health;vehicleBodyMaterial.color.setHex(this.getModel().color).lerp(new THREE.Color(0x222222),1-vehicle.health/vehicle.maxHealth);if(before>50&&vehicle.health<=50)showToast('⚠️ Véhicule endommagé · performances réduites',2500);else if(vehicle.health<=20&&before>20)showToast('🛠️ Moteur très endommagé · rejoins le garage',3000);},
   buyOrSelect(id){const model=VEHICLE_CATALOG.find(v=>v.id===id);if(!model)return;if(!this.owned.includes(id)){if(GameState.money<model.cost){showToast('💸 Il te faut $'+model.cost+' pour acheter ce véhicule');return;}GameState.money-=model.cost;this.owned.push(id);this.healthById[id]=model.maxHealth;updateMoney();}this.activeId=id;this.applyActive(true);this.render();saveGame();showToast('🚘 '+model.name+' prêt au garage');},
   render(){const list=document.getElementById('garageVehicleList');list.textContent='';for(const model of VEHICLE_CATALOG){const owned=this.owned.includes(model.id),active=this.activeId===model.id;const row=document.createElement('div');row.className='garageVehicle';const detail=document.createElement('div');const name=document.createElement('strong');name.textContent=model.name;detail.appendChild(name);const info=document.createElement('small');info.textContent=model.description+(owned?' · Possédé':' · $'+model.cost);detail.appendChild(info);const button=document.createElement('button');button.type='button';button.textContent=active?'Actif':(owned?'Choisir':'Acheter $'+model.cost);button.disabled=active;button.addEventListener('click',()=>this.buyOrSelect(model.id));row.append(detail,button);list.appendChild(row);}const repair=document.getElementById('garageRepair'),cost=this.repairCost();repair.textContent=cost>0?'Réparer · $'+cost:'Véhicule intact';repair.disabled=cost<=0;document.getElementById('garageStatus').textContent='Solde : $'+GameState.money+' · État : '+Math.round(vehicle.health)+' / '+vehicle.maxHealth;},
   open(){this.isOpen=true;this.render();document.getElementById('garagePanel').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();},
@@ -3379,6 +3379,7 @@ addEventListener('mousemove',e=>{
 
 function handleInteract(){
   if(Garage.isOpen){Garage.close();return;}
+  if(gamePaused)return;
   if(!player.inVehicle&&Garage.isNear(player.pos)){Garage.open();return;}
   if(player.inVehicle){
     player.inVehicle=false;
@@ -3524,8 +3525,9 @@ function updateVehiclePhysics(dt){
     vF-=Math.sign(vF)*Math.min(Math.abs(vF),3.5*dt);
   }
   if(handbrake)vF-=Math.sign(vF)*Math.min(Math.abs(vF),16*dt);
+  vF=Math.max(-CONFIG.vehicleMaxReverse,Math.min(currentMaxSpeed,vF));
   const steerInput=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
-  const sf=Math.min(1,Math.abs(vF)/6)*(1-Math.min(0.6,Math.abs(vF)/CONFIG.vehicleMaxSpeed*0.6));
+  const sf=Math.min(1,Math.abs(vF)/6)*(1-Math.min(0.6,Math.abs(vF)/currentMaxSpeed*0.6));
   vehicle.steer+=((active?steerInput:0)*sf-vehicle.steer)*Math.min(1,CONFIG.vehicleSteerLerp*dt);
   vehicle.yaw-=vehicle.steer*CONFIG.vehicleTurnRate*dt*(vF<0?-1:1);
   const grip=handbrake?CONFIG.vehicleDriftGrip:CONFIG.vehicleGrip;
