@@ -21,6 +21,20 @@ Une fois GitHub Pages activé (*Settings → Pages → Branch `main`, dossier `/
 | v1.1 (archive) | [`neon-state v1.1`](https://github.com/Frixuuu/neon-state/blob/main/neon-state%20v1.1) | Multijoueur in-game 🌐 (avant l'histoire) |
 | v1 (archive) | [`Neon state v1`](https://github.com/Frixuuu/neon-state/blob/main/Neon%20state%20v1) | Première version solo |
 
+## 🤖 Version Godot 4 (nouveau !)
+
+Le jeu existe maintenant en **vrai projet Godot** (dossier `godot/`) — plus puissant, plus fluide, et exportable en app native.
+
+### Comment l'ouvrir
+1. Sur GitHub : bouton vert **Code → Download ZIP** → extrais le ZIP
+2. Ouvre **Godot 4** → **Importer** → sélectionne le dossier `godot` (celui qui contient `project.godot`)
+3. Une fois le projet ouvert : appuie sur **▶️** (ou F5)
+
+### Contrôles Godot
+- **ZQSD / WASD** : bouger (à pied et en voiture) — **Maj** : sprinter
+- **Souris** : caméra — **Clic gauche** : tirer — **F** : entrer/sortir du véhicule
+- **Échap** : libérer/capturer la souris
+
 ## 🎮 Comment jouer
 
 1. Télécharge le fichier de la dernière version (bouton *Raw* ou ⬇️)
