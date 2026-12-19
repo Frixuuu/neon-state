@@ -138,7 +138,7 @@ const CONFIG = {
   roadMargin: 13,           // routes plus larges (v1.3)
   playerRadius: 0.4, vehicleRadius: 1.4, gravity: 25,
   playerWalkSpeed: 5.5, playerSprintSpeed: 10, playerJumpVelocity: 7.5,
-  vehicleMaxSpeed: 34, vehicleAccel: 16, vehicleBrakeDecel: 32,
+  vehicleMaxSpeed: 26, vehicleAccel: 13, vehicleBrakeDecel: 32,
   vehicleTurnRate: 1.9, vehicleMaxReverse: 10,
   vehicleGrip: 8.5, vehicleDriftGrip: 2.2, vehicleSteerLerp: 7,
   mouseSensitivity: 0.0022, fogNear: 140, fogFar: 380, dayLength: 240,
@@ -1849,28 +1849,43 @@ const Police = {
     const dist = 50 + Math.random() * 40;
     const x = player.pos.x + Math.sin(angle) * dist;
     const z = player.pos.z + Math.cos(angle) * dist;
-    const geo = new THREE.BoxGeometry(1.9, 1.0, 4.0);
-    const mat = new THREE.MeshLambertMaterial({ color: 0x111166 });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(x, 0.7, z);
-    mesh.castShadow = true;
+    const mesh = new THREE.Group();
+    mesh.position.set(x, 0, z);
+    const white = new THREE.MeshLambertMaterial({ color: 0xf2f2f2 });
+    const blueM = new THREE.MeshLambertMaterial({ color: 0x1a3fbf });
+    const glassM = new THREE.MeshLambertMaterial({ color: 0x9db8d2, transparent: true, opacity: 0.75 });
+    const tireM = new THREE.MeshLambertMaterial({ color: 0x111111 });
+    const pbody = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 4.2), white);
+    pbody.position.y = 0.65; mesh.add(pbody);
+    const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 3.6), blueM);
+    stripeL.position.set(-0.96, 0.68, 0); mesh.add(stripeL);
+    const stripeR = stripeL.clone(); stripeR.position.x = 0.96; mesh.add(stripeR);
+    const hoodB = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.3, 1.1), white);
+    hoodB.position.set(0, 1.0, 1.5); mesh.add(hoodB);
+    const trunkB = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.3, 1.0), white);
+    trunkB.position.set(0, 1.0, -1.55); mesh.add(trunkB);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 2.0), glassM);
+    cabin.position.set(0, 1.28, -0.1); mesh.add(cabin);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 1.9), white);
+    roof.position.set(0, 1.55, -0.1); mesh.add(roof);
+    const lightMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.3), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+    lightMesh.position.set(-0.35, 1.68, -0.1); mesh.add(lightMesh);
+    const light2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.3), new THREE.MeshBasicMaterial({ color: 0x0000ff }));
+    light2.position.set(0.35, 1.68, -0.1); mesh.add(light2);
+    const wg = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12); wg.rotateZ(Math.PI / 2);
+    for (const [wx, wy, wz] of [[-0.95, 0.38, 1.4], [0.95, 0.38, 1.4], [-0.95, 0.38, -1.4], [0.95, 0.38, -1.4]]) {
+      const w = new THREE.Mesh(wg, tireM); w.position.set(wx, wy, wz); mesh.add(w);
+    }
+    for (const s of [-1, 1]) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffee }));
+      hl.position.set(s * 0.6, 0.72, 2.12); mesh.add(hl);
+    }
+    mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
     scene.add(mesh);
-    // Gyrophare
-    const lightGeo = new THREE.BoxGeometry(0.5, 0.2, 0.35);
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    const lightMesh = new THREE.Mesh(lightGeo, lightMat);
-    lightMesh.position.y = 1.4;
-    mesh.add(lightMesh);
-    // Capot jaune
-    const hoodGeo = new THREE.BoxGeometry(1.5, 0.15, 1.2);
-    const hoodMat = new THREE.MeshLambertMaterial({ color: 0x111166 });
-    const hood = new THREE.Mesh(hoodGeo, hoodMat);
-    hood.position.set(0, 1.3, 1.2);
-    mesh.add(hood);
     
     this.cars.push({
-      mesh, light: lightMesh,
-      speed: 28 + GameState.wanted.level * 4,
+      mesh, light: lightMesh, light2,
+      speed: 20 + GameState.wanted.level * 3,
       yaw: 0,
       state: 'driving',
     });
@@ -1894,8 +1909,6 @@ const Police = {
       
       if (dist > 280) {
         scene.remove(c.mesh);
-        c.mesh.geometry.dispose();
-        c.mesh.material.dispose();
         this.cars.splice(i, 1);
         continue;
       }
@@ -1932,9 +1945,8 @@ const Police = {
       }
       
       // Gyrophare clignotant
-      c.light.material.color.setHex(
-        Math.sin(performance.now() * 0.02) > 0 ? 0xff0000 : 0x0000ff
-      );
+      const blueOn = Math.sin(performance.now() * 0.02) > 0;
+      c.light.visible = !blueOn; c.light2.visible = blueOn;
     }
   }
 };
@@ -1950,41 +1962,40 @@ const Cops = {
     group.position.set(x, 0, z);
     scene.add(group);
     
-    // Corps (capsule bleue foncée)
-    const bodyGeo = new THREE.CapsuleGeometry(0.4, 1.0, 4, 8);
-    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x0a1540 });
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
-    body.position.y = 0.9;
-    group.add(body);
+    const navy = new THREE.MeshLambertMaterial({ color: 0x0a1540 });
+    const navyD = new THREE.MeshLambertMaterial({ color: 0x060d28 });
+    const skin = new THREE.MeshLambertMaterial({ color: 0xd4a574 });
+    const black = new THREE.MeshLambertMaterial({ color: 0x18181c });
     
-    // Tête
-    const headGeo = new THREE.SphereGeometry(0.16, 10, 8);
-    const headMat = new THREE.MeshLambertMaterial({ color: 0xd4a574 });
-    const head = new THREE.Mesh(headGeo, headMat);
-    head.position.y = 0.55;
-    head.scale.set(1, 1.08, 0.95);
-    group.add(head);
-    
-    // Casquette
-    const capGeo = new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI*2, 0, Math.PI*0.55);
-    const capMat = new THREE.MeshLambertMaterial({ color: 0x0a1540 });
-    const cap = new THREE.Mesh(capGeo, capMat);
-    cap.position.y = 0.62;
-    group.add(cap);
-    
-    // Pistolet
-    const gunGeo = new THREE.BoxGeometry(0.06, 0.10, 0.24);
-    const gunMat = new THREE.MeshLambertMaterial({ color: 0x18181c });
-    const gun = new THREE.Mesh(gunGeo, gunMat);
-    gun.position.set(0.35, 0.6, 0.15);
-    group.add(gun);
-    body.castShadow = true; head.castShadow = true; cap.castShadow = true; gun.castShadow = true;
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.24), navy);
+    torso.position.y = 1.2; group.add(torso);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, 0.26), black);
+    belt.position.y = 0.9; group.add(belt);
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.18), navyD);
+      leg.position.set(s * 0.11, 0.45, 0); group.add(leg);
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.09, 0.28), black);
+      shoe.position.set(s * 0.11, 0.045, 0.03); group.add(shoe);
+    }
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.14), navy);
+    armL.position.set(-0.28, 1.15, 0); armL.rotation.x = -0.9; group.add(armL);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.14), navy);
+    armR.position.set(0.28, 1.15, 0); armR.rotation.x = -0.9; group.add(armR);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), skin);
+    head.position.y = 1.63; head.scale.set(1, 1.08, 0.95); group.add(head);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI*2, 0, Math.PI*0.55), navy);
+    cap.position.y = 1.67; group.add(cap);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.16), navyD);
+    visor.position.set(0, 1.67, 0.18); group.add(visor);
+    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.26), black);
+    gun.position.set(0.28, 1.05, 0.3); group.add(gun);
+    group.traverse(o => { if (o.isMesh) o.castShadow = true; });
     
     this.list.push({
       group,
       yaw: 0,
-      shootTimer: 0.8 + Math.random() * 0.5,
-      speed: 7 + Math.random() * 2,
+      shootTimer: 1.5 + Math.random(),
+      speed: 6 + Math.random(),
       health: 100,
       state: 'chase',
     });
@@ -2007,7 +2018,7 @@ const Cops = {
       cop.yaw = Math.atan2(dx, dz);
       cop.group.rotation.y = cop.yaw;
       
-      if (dist > 18) {
+      if (dist > 14) {
         // Poursuite
         const nx = cop.group.position.x + Math.sin(cop.yaw) * cop.speed * dt;
         const nz = cop.group.position.z + Math.cos(cop.yaw) * cop.speed * dt;
@@ -2024,9 +2035,8 @@ const Cops = {
         // Tir : moins précis de loin
         cop.shootTimer -= dt;
         if (cop.shootTimer <= 0) {
-          cop.shootTimer = 0.9 + Math.random() * 0.5;
           const from = new THREE.Vector3(
-            cop.group.position.x, 1.5, cop.group.position.z
+            cop.group.position.x, 1.45, cop.group.position.z
           );
           const to = new THREE.Vector3(
             player.pos.x, player.pos.y + 1.2, player.pos.z
@@ -2034,16 +2044,20 @@ const Cops = {
           const dir = to.clone().sub(from).normalize();
           const dTP = from.distanceTo(to);
           const hit = Combat.raycastBuildings(from, dir, dTP);
-          
-          Combat.createTracer(from, to, 0xff4444);
-          AudioFX.playGunshot('pistol');
-          
-          const hitChance = dTP < 10 ? 1 : (dTP < 14 ? 0.65 : 0.35);
-          if ((!hit || hit.distanceTo(from) >= dTP - 0.5) && Math.random() < hitChance) {
-            GameState.playerHealth = Math.max(0, GameState.playerHealth - 8);
-            if (GameState.playerHealth <= 0) {
-              this.playerDied();
-              return;
+          const clear = !hit || hit.distanceTo(from) >= dTP - 0.5;
+          if (!clear) {
+            cop.shootTimer = 0.4;
+          } else {
+            cop.shootTimer = 1.5 + Math.random() * 0.8;
+            Combat.createTracer(from, to, 0xff4444);
+            AudioFX.playGunshot('pistol');
+            const hitChance = dTP < 8 ? 0.85 : (dTP < 11 ? 0.45 : 0.2);
+            if (Math.random() < hitChance) {
+              GameState.playerHealth = Math.max(0, GameState.playerHealth - 8);
+              if (GameState.playerHealth <= 0) {
+                this.playerDied();
+                return;
+              }
             }
           }
         }
@@ -2066,8 +2080,6 @@ const Cops = {
     this.list = [];
     for (const c of Police.cars) {
       scene.remove(c.mesh);
-      c.mesh.geometry.dispose();
-      c.mesh.material.dispose();
     }
     Police.cars = [];
     showToast('💀 Tu t\'es fait arrêter ! -$100', 3000);
