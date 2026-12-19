@@ -2469,7 +2469,9 @@ function showSaveIndicator(){
   clearTimeout(showSaveIndicator._t);
   showSaveIndicator._t=setTimeout(()=>saveIndicator.classList.remove('show'),1200);
 }
+let _lastAutoSaveAt=0;
 function saveGame(showFeedback=true){
+  if(!showFeedback && Date.now()-_lastAutoSaveAt<3000) return true;
   try{
     const data = {
       schemaVersion:2,
@@ -2484,7 +2486,8 @@ function saveGame(showFeedback=true){
       savedAt:Date.now(),
     };
     localStorage.setItem('neonstate_save',JSON.stringify(data));
-    if(showFeedback)showSaveIndicator();
+    if(showFeedback){showSaveIndicator();_lastAutoSaveAt=0;}
+    else _lastAutoSaveAt=Date.now();
     return true;
   } catch(e){
     console.warn('Save failed (storage unavailable or full)',e);
