@@ -6,13 +6,14 @@ Jeu GTA-like en 3D (Three.js) fait avec Mistral AI — un seul fichier HTML, jou
 
 Une fois GitHub Pages activé (*Settings → Pages → Branch `main`, dossier `/ (root)`*), le jeu se lance directement dans le navigateur à l'adresse `https://frixuuu.github.io/neon-state/`, sans rien télécharger.
 
-`index.html` = **branche de travail 2.0** (maintenue par une autre IA, avec autosave) — jouable directement en ligne. Les versions stables restent les fichiers `neon-state v1.X` ci-dessus ; la dernière est **v1.6**.
+`index.html` = **branche de travail 2.0** (maintenue par une autre IA, avec autosave) — jouable directement en ligne. Les versions stables restent les fichiers `neon-state v1.X` ci-dessus ; la dernière est **v1.7**.
 
 ## 📥 Versions (la plus récente en haut)
 
 | Version | Fichier | Contenu |
 |---|---|---|
-| **v1.6 (actuelle)** | [`neon-state v1.6`](https://github.com/Frixuuu/neon-state/blob/main/neon-state%20v1.6) | v1.5 + sauvegardes schéma v2 validées (ChatGPT) + autosave silencieux avec anti double-save |
+| **v1.7 (actuelle)** | [`neon-state v1.7`](https://github.com/Frixuuu/neon-state/blob/main/neon-state%20v1.7) | v1.6 + les 10 idées 2.0 : garage (ranger/sortir/réparer X·G), dégâts véhicules, commerces (E), livraisons chronométrées, poursuites 4-5 étoiles, réputations faction avec réductions, PNJ de nuit + IA allégée, intérieur de planque, menu pause/options (Échap, preset Mac), multijoueur durci |
+| v1.6 | [`neon-state v1.6`](https://github.com/Frixuuu/neon-state/blob/main/neon-state%20v1.6) | v1.5 + sauvegardes schéma v2 validées (ChatGPT) + autosave silencieux avec anti double-save |
 | v1.5 | [`neon-state v1.5`](https://github.com/Frixuuu/neon-state/blob/main/neon-state%20v1.5) | v1.4 + policiers avec vrai corps et vraie voiture de police (gyro rouge/bleu), tirs de police raisonnables, voitures moins rapides |
 | v1.4 | [`neon-state v1.4`](https://github.com/Frixuuu/neon-state/blob/main/neon-state%20v1.4) | v1.3 + bâtiments réalistes (palettes par quartier, podiums, tours à retrait, fenêtres par teinte), passages piétons aux sorties d'intersection + lignes d'arrêt, vitesses PNJ réalistes, voiture toujours retrouvable (marqueur minimap + retour à la planque) |
 | v1.3 | [`neon-state v1.3`](https://github.com/Frixuuu/neon-state/blob/main/neon-state%20v1.3) | v1.2 + visée épaule (viseur centre, perso à gauche), cheveux longs Lucia, routes plus larges, bâtiments plus grands, PNJ plus nombreux, police renforcée |
@@ -33,3 +34,5 @@ Une fois GitHub Pages activé (*Settings → Pages → Branch `main`, dossier `/
 - **1-4** : changer d'arme — **Tab** : switcher entre Jason et Lucia
 - **F** : entrer/sortir/voler une voiture — **E** : interagir
 - **K** : sauvegarder — **M** : météo — **🌐** : multijoueur (héberger/rejoindre)
+- **Échap** : pause + options (volume, sensibilité, qualité « Mac modeste »)
+- **X / G** : ranger / sortir ou réparer au garage (plateforme bleue) — **E** : acheter en boutique, entrer dans la planque, lancer une livraison (pastille orange)
