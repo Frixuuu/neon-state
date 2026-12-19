@@ -77,6 +77,23 @@ canvas{display:block}
 .pauseActions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
 .pauseActions button{flex:1;min-width:110px;padding:10px;border:1px solid #36d9e8;border-radius:7px;background:#12313c;color:#fff;cursor:pointer}
 .pauseActions button.primary{background:#087d88;font-weight:700}
+#garagePanel{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,5,18,.82)}
+#garagePanel.hidden{display:none}
+#garageCard{width:min(520px,94vw);max-height:82vh;overflow:auto;background:#10182b;border:1px solid #e6a23c;border-radius:13px;padding:20px;color:#eef;box-shadow:0 12px 50px #000b}
+#garageCard h2{color:#ffc15a;letter-spacing:2px;margin-bottom:5px}
+#garageCard p{color:#aab8ca;font-size:12px;margin-bottom:12px}
+.garageVehicle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #293650}
+.garageVehicle strong{display:block;color:#fff;font-size:13px}
+.garageVehicle small{display:block;color:#aab8ca;font-size:11px;margin-top:3px}
+.garageVehicle button,#garageActions button{background:#253652;border:1px solid #58708c;color:#fff;border-radius:6px;padding:8px 11px;cursor:pointer;white-space:nowrap}
+.garageVehicle button:disabled,#garageActions button:disabled{opacity:.45;cursor:default}
+#garageActions{display:flex;gap:10px;margin-top:16px}
+#garageActions button{flex:1}
+#garageStatus{min-height:18px;margin-top:8px;color:#9eb4cd;font-size:11px}
+#hudVehicle{margin-top:5px;width:118px;color:#fff;font-size:11px}
+#hudVehicle.hidden{display:none}
+#vehicleHealthBar{height:7px;background:#222;border:1px solid #555;border-radius:2px;overflow:hidden}
+#vehicleHealthFill{height:100%;width:100%;background:#48d68a;transition:width .2s}
 </style>
 </head>
 <body>
@@ -122,12 +139,22 @@ canvas{display:block}
 })();
 </script>
 
+<div id="garagePanel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="garageTitle">
+  <div id="garageCard">
+    <h2 id="garageTitle">GARAGE · NEON STATE</h2>
+    <p>Gère tes véhicules personnels. Les modèles achetés et leur état sont sauvegardés.</p>
+    <div id="garageVehicleList"></div>
+    <div id="garageStatus"></div>
+    <div id="garageActions"><button id="garageRepair" type="button">Réparer</button><button id="garageClose" type="button">Fermer · F</button></div>
+  </div>
+</div>
 <div id="hud">
   <div id="state">🚶 À pied</div>
   <div id="wanted" class="hidden">Recherché : —</div>
   <div id="protag">Jason</div>
   <div id="hudHealth"><div id="hudHealthFill"></div></div>
   <div id="hudStamina"><div id="hudStaminaFill"></div></div>
+  <div id="hudVehicle" class="hidden"><div>🚗 État du véhicule</div><div id="vehicleHealthBar"><div id="vehicleHealthFill"></div></div></div>
 </div>
 <div id="crosshair">+</div>
 <div id="ammo">30 / 30</div>
@@ -742,15 +769,16 @@ document.querySelectorAll('.cp-swatches').forEach(group=>{
 // ============================================================
 const vehicleGroup = new THREE.Group();
 const vehicleWheels = [];
+let vehicleBodyMaterial=null;
 {
-  const bodyMat=new THREE.MeshLambertMaterial({color:0xcc2233});
+  vehicleBodyMaterial=new THREE.MeshLambertMaterial({color:0xcc2233});
   const cabinMat=new THREE.MeshLambertMaterial({color:0x1a1a2a});
   const glassMat=new THREE.MeshLambertMaterial({color:0x88bbdd,transparent:true,opacity:0.5});
   const wheelMat=new THREE.MeshLambertMaterial({color:0x111111});
   const lightMat=new THREE.MeshBasicMaterial({color:0xffffee});
-  const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.55,4.0),bodyMat);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.55,4.0),vehicleBodyMaterial);
   body.position.y=0.72; vehicleGroup.add(body);
-  const hood=new THREE.Mesh(new THREE.BoxGeometry(1.85,0.35,1.2),bodyMat);
+  const hood=new THREE.Mesh(new THREE.BoxGeometry(1.85,0.35,1.2),vehicleBodyMaterial);
   hood.position.set(0,0.95,1.3); vehicleGroup.add(hood);
   const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.55,1.9),cabinMat);
   cabin.position.set(0,1.35,-0.15); vehicleGroup.add(cabin);
@@ -1365,7 +1393,7 @@ const chunks = new ChunkManager();
 // ÉTAT JOUEUR + VÉHICULE + CAM
 // ============================================================
 const player = { pos: new THREE.Vector3(0,0,0), vel: new THREE.Vector3(), onGround: true, inVehicle: false };
-const vehicle = { pos: new THREE.Vector3(4,0,4), yaw: 0, speed: 0, vx: 0, vz: 0, steer: 0, hasDriver: false, isStolen: false };
+const vehicle = { pos: new THREE.Vector3(4,0,4), yaw: 0, speed: 0, vx: 0, vz: 0, steer: 0, hasDriver: false, isStolen: false, health:100, maxHealth:100, impactCooldown:0 };
 const camRig = { yaw: 0, pitch: 0.35, distance: 6.5 };
 
 // ============================================================
@@ -2537,6 +2565,7 @@ function saveGame(showFeedback=true){
       currentProtag, protagConfigs, weaponAmmo,
       playerPos:{x:player.pos.x,z:player.pos.z},
       vehiclePos:{x:vehicle.pos.x,z:vehicle.pos.z,yaw:vehicle.yaw},
+      garage:Garage.serialize(),
       savedAt:Date.now(),
     };
     localStorage.setItem('neonstate_save',JSON.stringify(data));
@@ -2586,6 +2615,7 @@ function loadGame(){
     const validPosition=p=>isObject(p)&&finite(p.x)&&finite(p.z);
     const nextPlayerPos=validPosition(d.playerPos)?d.playerPos:null;
     const nextVehiclePos=validPosition(d.vehiclePos)&&finite(d.vehiclePos.yaw)?d.vehiclePos:null;
+    const nextGarage=isObject(d.garage)?d.garage:null;
 
     GameState.money=nextMoney;
     GameState.wanted.level=nextWanted;
@@ -2603,6 +2633,7 @@ function loadGame(){
       vehicle.pos.set(nextVehiclePos.x,0,nextVehiclePos.z);
       vehicle.yaw=nextVehiclePos.yaw;
     }
+    if(nextGarage)Garage.restore(nextGarage);
     updateMoney(); updateWantedHUD(); updateAmmoHUD();
     return true;
   } catch(e){
@@ -2885,6 +2916,31 @@ const Safehouse = {
 };
 
 // ============================================================
+// GARAGE + VÉHICULES PERSONNELS
+// ============================================================
+const VEHICLE_CATALOG = [
+  {id:'compact',name:'Berline classique',description:'Équilibrée · 26 m/s · résistance 100',cost:0,color:0xcc2233,maxHealth:100,maxSpeed:26,accel:13},
+  {id:'sport',name:'Sportive néon',description:'Rapide · 32 m/s · résistance 85',cost:1800,color:0x35c9ed,maxHealth:85,maxSpeed:32,accel:16},
+  {id:'offroad',name:'Tout-terrain',description:'Solide · 23 m/s · résistance 125',cost:2800,color:0xd99b2b,maxHealth:125,maxSpeed:23,accel:12},
+];
+const Garage = {
+  pos:{x:Safehouse.pos.x+8,z:Safehouse.pos.z}, owned:['compact'], activeId:'compact', healthById:{compact:100}, marker:null, isOpen:false,
+  getModel(){return VEHICLE_CATALOG.find(v=>v.id===this.activeId)||VEHICLE_CATALOG[0];},
+  isNear(pos){const dx=pos.x-this.pos.x,dz=pos.z-this.pos.z;return dx*dx+dz*dz<24;},
+  init(){const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,0.11,8,36),new THREE.MeshBasicMaterial({color:0x35d9e8}));ring.rotation.x=-Math.PI/2;ring.position.set(this.pos.x,0.08,this.pos.z);scene.add(ring);this.marker=ring;document.getElementById('garageClose').addEventListener('click',()=>this.close());document.getElementById('garageRepair').addEventListener('click',()=>this.repair());this.applyActive(false);},
+  applyActive(respawn=false){const model=this.getModel();if(this.healthById[model.id]===undefined)this.healthById[model.id]=model.maxHealth;this.healthById[model.id]=Math.max(0,Math.min(model.maxHealth,Number(this.healthById[model.id])||0));vehicleBodyMaterial.color.setHex(model.color);vehicle.maxHealth=model.maxHealth;vehicle.health=this.healthById[model.id];vehicle.speed=0;vehicle.vx=0;vehicle.vz=0;vehicle.steer=0;vehicle.impactCooldown=0;if(respawn&&!player.inVehicle){vehicle.pos.set(this.pos.x+4.6,0,this.pos.z+1.5);vehicle.yaw=0;}},
+  repairCost(){return Math.ceil(Math.max(0,vehicle.maxHealth-vehicle.health)*7);},
+  repair(){const cost=this.repairCost();if(cost<=0){showToast('✅ Véhicule déjà en parfait état');return;}if(GameState.money<cost){showToast('💸 Fonds insuffisants · réparation : $'+cost);return;}GameState.money-=cost;vehicle.health=vehicle.maxHealth;this.healthById[this.activeId]=vehicle.health;updateMoney();saveGame();this.render();showToast('🔧 Véhicule réparé · -$'+cost,2500);},
+  damage(amount){const before=vehicle.health;vehicle.health=Math.max(0,vehicle.health-Math.max(0,amount));this.healthById[this.activeId]=vehicle.health;if(before>50&&vehicle.health<=50)showToast('⚠️ Véhicule endommagé · performances réduites',2500);else if(vehicle.health<=20&&before>20)showToast('🛠️ Moteur très endommagé · rejoins le garage',3000);},
+  buyOrSelect(id){const model=VEHICLE_CATALOG.find(v=>v.id===id);if(!model)return;if(!this.owned.includes(id)){if(GameState.money<model.cost){showToast('💸 Il te faut $'+model.cost+' pour acheter ce véhicule');return;}GameState.money-=model.cost;this.owned.push(id);this.healthById[id]=model.maxHealth;updateMoney();}this.activeId=id;this.applyActive(true);this.render();saveGame();showToast('🚘 '+model.name+' prêt au garage');},
+  render(){const list=document.getElementById('garageVehicleList');list.textContent='';for(const model of VEHICLE_CATALOG){const owned=this.owned.includes(model.id),active=this.activeId===model.id;const row=document.createElement('div');row.className='garageVehicle';const detail=document.createElement('div');const name=document.createElement('strong');name.textContent=model.name;detail.appendChild(name);const info=document.createElement('small');info.textContent=model.description+(owned?' · Possédé':' · $'+model.cost);detail.appendChild(info);const button=document.createElement('button');button.type='button';button.textContent=active?'Actif':(owned?'Choisir':'Acheter $'+model.cost);button.disabled=active;button.addEventListener('click',()=>this.buyOrSelect(model.id));row.append(detail,button);list.appendChild(row);}const repair=document.getElementById('garageRepair'),cost=this.repairCost();repair.textContent=cost>0?'Réparer · $'+cost:'Véhicule intact';repair.disabled=cost<=0;document.getElementById('garageStatus').textContent='Solde : $'+GameState.money+' · État : '+Math.round(vehicle.health)+' / '+vehicle.maxHealth;},
+  open(){this.isOpen=true;this.render();document.getElementById('garagePanel').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();},
+  close(){this.isOpen=false;document.getElementById('garagePanel').classList.add('hidden');},
+  serialize(){this.healthById[this.activeId]=vehicle.health;return{owned:this.owned.slice(),activeId:this.activeId,healthById:{...this.healthById}};},
+  restore(data){if(!data||typeof data!=='object')return;const validIds=VEHICLE_CATALOG.map(v=>v.id);const saved=Array.isArray(data.owned)?data.owned.filter((id,i,a)=>validIds.includes(id)&&a.indexOf(id)===i):[];if(!saved.includes('compact'))saved.unshift('compact');this.owned=saved;this.activeId=this.owned.includes(data.activeId)?data.activeId:'compact';this.healthById={compact:100};for(const model of VEHICLE_CATALOG){const value=data.healthById&&data.healthById[model.id];this.healthById[model.id]=typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(model.maxHealth,value)):model.maxHealth;}this.applyActive(false);},
+};
+
+// ============================================================
 // MINIMAP
 // ============================================================
 const Minimap = {
@@ -2911,6 +2967,8 @@ const Minimap = {
       }
     }
     
+    // Garage
+    ctx.fillStyle='#35d9e8';ctx.fillRect((Garage.pos.x-px)*scale+c-3,(Garage.pos.z-pz)*scale+c-3,6,6);
     // Safehouse
     ctx.fillStyle='#44ff44';
     ctx.fillRect((Safehouse.pos.x-px)*scale+c-3,(Safehouse.pos.z-pz)*scale+c-3,6,6);
@@ -3290,7 +3348,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit2') Combat.switchTo('shotgun');
   if(e.code==='Digit3') Combat.switchTo('smg');
   if(e.code==='Digit4') Combat.switchTo('sniper');
-  if(e.code==='Escape'){e.preventDefault();setPaused(!gamePaused);return;}
+  if(e.code==='Escape'){e.preventDefault();if(Garage.isOpen){Garage.close();return;}setPaused(!gamePaused);return;}
   if(e.key && e.key.toLowerCase()==='a' && !player.inVehicle){ aiming=true; aimSlowMo=true; }
   if(gamePaused){keys[e.code]=false;return;}
 });
@@ -3320,6 +3378,8 @@ addEventListener('mousemove',e=>{
 });
 
 function handleInteract(){
+  if(Garage.isOpen){Garage.close();return;}
+  if(!player.inVehicle&&Garage.isNear(player.pos)){Garage.open();return;}
   if(player.inVehicle){
     player.inVehicle=false;
     vehicle.hasDriver=false;
@@ -3446,6 +3506,9 @@ function updatePlayerPhysics(dt){
 
 function updateVehiclePhysics(dt){
   const active=vehicle.hasDriver;
+  const model=Garage.getModel(),healthRatio=Math.max(0,vehicle.health/Math.max(1,vehicle.maxHealth));
+  const currentMaxSpeed=model.maxSpeed*(0.25+0.75*healthRatio),currentAccel=model.accel*(0.4+0.6*healthRatio);
+  vehicle.impactCooldown=Math.max(0,vehicle.impactCooldown-dt);
   const fx=Math.sin(vehicle.yaw), fz=Math.cos(vehicle.yaw);
   let vF=vehicle.vx*fx+vehicle.vz*fz;
   const rx=Math.cos(vehicle.yaw), rz=-Math.sin(vehicle.yaw);
@@ -3453,10 +3516,10 @@ function updateVehiclePhysics(dt){
   const accel=active&&(keys.KeyW||keys.ArrowUp);
   const brake=active&&(keys.KeyS||keys.ArrowDown);
   const handbrake=active&&keys.Space;
-  if(accel)vF+=CONFIG.vehicleAccel*dt*Math.max(0.25,1-Math.max(0,vF)/CONFIG.vehicleMaxSpeed);
+  if(accel)vF+=currentAccel*dt*Math.max(0.25,1-Math.max(0,vF)/currentMaxSpeed);
   else if(brake){
     if(vF>0.5)vF=Math.max(0,vF-CONFIG.vehicleBrakeDecel*dt);
-    else vF=Math.max(-CONFIG.vehicleMaxReverse,vF-CONFIG.vehicleAccel*0.6*dt);
+    else vF=Math.max(-CONFIG.vehicleMaxReverse,vF-currentAccel*0.6*dt);
   } else {
     vF-=Math.sign(vF)*Math.min(Math.abs(vF),3.5*dt);
   }
@@ -3481,6 +3544,7 @@ function updateVehiclePhysics(dt){
   });
   if(hit){
     if(Math.abs(vF)>5&&active&&GameState.wanted.decayTimer===0)wanted.add(1);
+    if(active&&Math.abs(vF)>7&&vehicle.impactCooldown<=0){vehicle.impactCooldown=0.8;Garage.damage(Math.min(22,(Math.abs(vF)-5)*1.15));}
     vehicle.vx*=0.3; vehicle.vz*=0.3;
   }
   const rollDelta=vF*dt/0.4;
@@ -3611,7 +3675,7 @@ function animate(now){
   lastTime=now;
   let dt = realDt > 0.05 ? 0.05 : realDt;
   const effectiveDt = aimSlowMo ? dt * 0.35 : dt;
-  if(gamePaused){ renderer.render(scene,camera); return; }
+  if(gamePaused||Garage.isOpen){ renderer.render(scene,camera); return; }
 
   let remaining=effectiveDt;
   while(remaining>1e-5){
@@ -3704,6 +3768,8 @@ function animate(now){
   // HUD état
   if(player.inVehicle){
     hudState.textContent=`🚗 ${(vehicle.speed*3.6).toFixed(0)} km/h · [F] sortir`;
+  } else if(Garage.isNear(player.pos)){
+    hudState.textContent='🔧 [F] ouvrir le garage';
   } else {
     const dx=player.pos.x-vehicle.pos.x,dz=player.pos.z-vehicle.pos.z;
     const nearOwnCar=dx*dx+dz*dz<16;
@@ -3714,6 +3780,10 @@ function animate(now){
   }
 
   // Barres HUD
+  document.getElementById('hudVehicle').classList.toggle('hidden',!player.inVehicle);
+  const vehicleHealthFill=document.getElementById('vehicleHealthFill');
+  vehicleHealthFill.style.width=(vehicle.health/Math.max(1,vehicle.maxHealth)*100)+'%';
+  vehicleHealthFill.style.background=vehicle.health>50?'#48d68a':(vehicle.health>20?'#f0b44d':'#ff4444');
   hudHealthFill.style.width = (GameState.playerHealth / GameState.playerMaxHealth * 100) + '%';
   hudHealthFill.style.background = GameState.playerHealth > 30 ? '#44ff44' : '#ff4444';
   hudStaminaFill.style.width = stamina + '%';
@@ -3935,6 +4005,7 @@ Traffic.init();
 Combat.init();
 WaypointSystem.init();
 Safehouse.init();
+Garage.init();
 Minimap.init();
 Weather.init();
 MissionSystem.init();
