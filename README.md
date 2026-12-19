@@ -25,6 +25,8 @@ Une fois GitHub Pages activé (*Settings → Pages → Branch `main`, dossier `/
 
 Le jeu existe maintenant en **vrai projet Godot** (dossier `godot/`) — plus puissant, plus fluide, et exportable en app native.
 
+**v0.3 « ×15 réalisme »** : ~5 000 fenêtres individuelles allumées/éteintes (MultiMesh), étoiles dans le ciel de crépuscule, feux tricolores qui cyclent aux carrefours, néons qui clignotent, 14 voitures garées avec collisions, piétons humanoïdes (torse/tête/bras/jambes) avec vraie animation de marche, joueur humanoïde animé, peinture métallisée + pare-brises + enjoliveurs sur les voitures, trafic recentré sur la voie et piétons déplacés sur les trottoirs.
+
 ### Comment l'ouvrir
 1. Sur GitHub : bouton vert **Code → Download ZIP** → extrais le ZIP
 2. Ouvre **Godot 4** → **Importer** → sélectionne le dossier `godot` (celui qui contient `project.godot`)

@@ -31,6 +31,8 @@ func _build_mesh() -> void:
 	body.mesh = bm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.92, 0.92, 0.95) if is_police else body_color
+	mat.metallic = 0.7
+	mat.roughness = 0.3
 	body.material_override = mat
 	body.position.y = 0.72
 	add_child(body)
@@ -43,6 +45,19 @@ func _build_mesh() -> void:
 	cabin.material_override = gm
 	cabin.position = Vector3(0, 1.2, -0.1)
 	add_child(cabin)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.12, 0.18, 0.3, 0.85)
+	glass.metallic = 0.5
+	glass.roughness = 0.1
+	for wsd in [[Vector3(0, 1.18, 0.95), -0.45], [Vector3(0, 1.18, -1.15), 0.45]]:
+		var ws := MeshInstance3D.new()
+		var wb := BoxMesh.new()
+		wb.size = Vector3(1.5, 0.55, 0.08)
+		ws.mesh = wb
+		ws.material_override = glass
+		ws.position = wsd[0]
+		ws.rotation.x = wsd[1]
+		add_child(ws)
 	for i in range(4):
 		var w := MeshInstance3D.new()
 		var wm := CylinderMesh.new()
@@ -56,6 +71,19 @@ func _build_mesh() -> void:
 		w.rotation = Vector3(0, 0, PI / 2.0)
 		w.position = Vector3(-0.95 if i % 2 == 0 else 0.95, 0.34, 1.35 if i < 2 else -1.35)
 		add_child(w)
+		var hub := MeshInstance3D.new()
+		var hm2 := CylinderMesh.new()
+		hm2.top_radius = 0.16
+		hm2.bottom_radius = 0.16
+		hm2.height = 0.26
+		hub.mesh = hm2
+		var hbmat := StandardMaterial3D.new()
+		hbmat.albedo_color = Color(0.55, 0.55, 0.6)
+		hbmat.metallic = 0.8
+		hub.material_override = hbmat
+		hub.rotation = Vector3(0, 0, PI / 2.0)
+		hub.position = w.position
+		add_child(hub)
 	var hl_mat := StandardMaterial3D.new()
 	hl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hl_mat.albedo_color = Color(1.0, 0.95, 0.8)

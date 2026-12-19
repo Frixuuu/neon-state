@@ -15,6 +15,9 @@ var cam := Camera3D.new()
 var player
 var car
 var building_rects: Array = []
+var traffic_bulbs: Array = []
+var neon_mats: Array = []
+var flicker_timer := 0.0
 var peds: Array = []
 var police_cars: Array = []
 var traffic: Array = []
@@ -32,7 +35,10 @@ var cross: Label
 
 func _ready() -> void:
 	randomize()
-	building_rects = CITY.build(self)
+	var city_data: Dictionary = CITY.build(self)
+	building_rects = city_data["rects"]
+	traffic_bulbs = city_data["bulbs"]
+	neon_mats = city_data["neons"]
 	player = CharacterBody3D.new()
 	player.set_script(PLAYER_SCRIPT)
 	add_child(player)
@@ -42,7 +48,7 @@ func _ready() -> void:
 	add_child(car)
 	car.global_position = Vector3(3, 0.3, 9)
 	car.yaw = 0.0
-	_spawn_peds(24)
+	_spawn_peds(40)
 	_spawn_traffic(10)
 	_make_hud()
 	add_child(cam)
@@ -124,6 +130,7 @@ func _physics_process(delta: float) -> void:
 					_toast("😌 Tu les as semés !")
 	_update_peds(delta)
 	_update_traffic()
+	_update_city_fx(delta)
 	if health <= 0.0:
 		_die()
 
@@ -229,30 +236,57 @@ func _kill_ped(i: int) -> void:
 func _spawn_peds(n: int) -> void:
 	for i in range(n):
 		var root := Node3D.new()
+		var shirt := Color(randf(), randf(), randf())
 		var torso := MeshInstance3D.new()
-		var cap := CapsuleMesh.new()
-		cap.radius = 0.3
-		cap.height = 1.4
-		torso.mesh = cap
+		var tb := BoxMesh.new()
+		tb.size = Vector3(0.5, 0.65, 0.3)
+		torso.mesh = tb
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(randf(), randf(), randf())
+		mat.albedo_color = shirt
+		mat.roughness = 0.8
 		torso.material_override = mat
-		torso.position.y = 0.85
+		torso.position.y = 1.15
 		root.add_child(torso)
 		var head := MeshInstance3D.new()
 		var hm := SphereMesh.new()
-		hm.radius = 0.2
-		hm.height = 0.4
+		hm.radius = 0.18
+		hm.height = 0.36
 		head.mesh = hm
 		var hmat := StandardMaterial3D.new()
 		hmat.albedo_color = Color(0.9, 0.75, 0.6)
 		head.material_override = hmat
-		head.position.y = 1.7
+		head.position.y = 1.62
 		root.add_child(head)
+		var pants := Color(randf_range(0.1, 0.3), randf_range(0.1, 0.3), randf_range(0.15, 0.35))
+		var limbs: Array = []
+		for side in [-1.0, 1.0]:
+			var leg := MeshInstance3D.new()
+			var lb := BoxMesh.new()
+			lb.size = Vector3(0.16, 0.6, 0.18)
+			leg.mesh = lb
+			var lm := StandardMaterial3D.new()
+			lm.albedo_color = pants
+			leg.material_override = lm
+			leg.position = Vector3(0.12 * side, 0.42, 0)
+			root.add_child(leg)
+			var arm := MeshInstance3D.new()
+			var ab := BoxMesh.new()
+			ab.size = Vector3(0.12, 0.55, 0.15)
+			arm.mesh = ab
+			var am2 := StandardMaterial3D.new()
+			am2.albedo_color = shirt.darkened(0.25)
+			arm.material_override = am2
+			arm.position = Vector3(0.34 * side, 1.15, 0)
+			root.add_child(arm)
+			if side < 0:
+				limbs = [leg, arm]
+			else:
+				limbs.append(leg)
+				limbs.append(arm)
 		add_child(root)
 		var road_i := randi_range(0, CITY.CELLS)
 		var along := randf_range(-160.0, 160.0)
-		var lane := randf_range(-5.0, 5.0)
+		var lane := randf_range(8.2, 9.8) * (1.0 if randf() < 0.5 else -1.0)
 		var pos: Vector3
 		var dir: Vector3
 		if randf() < 0.5:
@@ -262,7 +296,7 @@ func _spawn_peds(n: int) -> void:
 			pos = Vector3(along, 0, -CITY.HALF + road_i * CITY.CELL + lane)
 			dir = Vector3(1, 0, 0) if randf() < 0.5 else Vector3(-1, 0, 0)
 		root.global_position = pos
-		peds.append({"node": root, "dir": dir, "speed": randf_range(1.2, 2.2), "dead": false, "t": 6.0})
+		peds.append({"node": root, "dir": dir, "speed": randf_range(1.2, 2.2), "dead": false, "t": 6.0, "phase": randf() * TAU, "ll": limbs[0], "la": limbs[1], "rl": limbs[2], "ra": limbs[3]})
 
 func _update_peds(delta: float) -> void:
 	for p in peds:
@@ -280,6 +314,12 @@ func _update_peds(delta: float) -> void:
 		else:
 			n.global_position = np
 		n.rotation.y = atan2(p["dir"].x, p["dir"].z)
+		p["phase"] += p["speed"] * 5.0 * delta
+		var swing := sin(p["phase"]) * 0.5
+		p["ll"].rotation.x = swing
+		p["rl"].rotation.x = -swing
+		p["la"].rotation.x = -swing * 0.7
+		p["ra"].rotation.x = swing * 0.7
 
 func _inside_building(p: Vector3) -> bool:
 	for r in building_rects:
@@ -308,7 +348,7 @@ func _spawn_traffic(n: int) -> void:
 		add_child(c)
 		var road_i := randi_range(0, CITY.CELLS)
 		var along := randf_range(-170.0, 170.0)
-		var lane := randf_range(-5.0, 5.0)
+		var lane := randf_range(-3.5, 3.5)
 		if randf() < 0.5:
 			c.global_position = Vector3(-CITY.HALF + road_i * CITY.CELL + lane, 0, along)
 			c.yaw = 0.0 if randf() < 0.5 else PI
@@ -329,6 +369,25 @@ func _update_traffic() -> void:
 		if absf(p.z) > 186.0:
 			p.z = -signf(p.z) * 184.0
 			c.global_position = p
+
+func _update_city_fx(delta: float) -> void:
+	if traffic_bulbs.size() > 0:
+		var ph := int(Time.get_ticks_msec() / 1500) % 3
+		for trio in traffic_bulbs:
+			trio[0].albedo_color = Color(1, 0.12, 0.12) if ph == 0 else Color(0.25, 0.03, 0.03)
+			trio[1].albedo_color = Color(1, 0.8, 0.1) if ph == 1 else Color(0.3, 0.22, 0.03)
+			trio[2].albedo_color = Color(0.15, 1, 0.25) if ph == 2 else Color(0.03, 0.25, 0.06)
+	flicker_timer -= delta
+	if flicker_timer <= 0.0 and neon_mats.size() > 0:
+		flicker_timer = 0.08 + randf() * 0.12
+		var m: StandardMaterial3D = neon_mats[randi() % neon_mats.size()]
+		if m.get_meta("on", true):
+			m.set_meta("base", m.albedo_color)
+			m.albedo_color = m.get_meta("base") * 0.2
+			m.set_meta("on", false)
+		else:
+			m.albedo_color = m.get_meta("base")
+			m.set_meta("on", true)
 
 func _target_pos() -> Vector3:
 	return car.global_position if in_vehicle else player.global_position
